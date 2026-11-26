@@ -1,17 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { NotificationCountBadge } from "@/components/notifications/notification-count-badge";
 import { Link, usePathname } from "@/i18n/navigation";
+import { getFeesAccess } from "@/lib/api/fees";
 import { isNavChildActive, isNavItemActive } from "@/lib/auth/nav-active";
 import { getNavItemsForRole, type NavChildItem, type NavItem } from "@/lib/auth/nav-config";
 import { useUnreadNotificationCount } from "@/lib/notifications/use-unread-count";
 import { cn } from "@/lib/utils/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { primaryRole } from "@/types/auth";
+
+function filterSolvencyNav(items: NavItem[], allowSolvency: boolean): NavItem[] {
+  if (allowSolvency) return items;
+  return items.map((entry) => {
+    if (!entry.children?.some((c) => c.kind === "studentsSolvency")) return entry;
+    return {
+      ...entry,
+      children: entry.children.filter((c) => c.kind !== "studentsSolvency"),
+    };
+  });
+}
 
 type SidebarNavProps = {
   collapsed?: boolean;
@@ -28,8 +40,40 @@ export function SidebarNav({ collapsed = false }: SidebarNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = useAuthStore((s) => s.user);
-  const items = getNavItemsForRole(primaryRole(user));
+  const schoolId = useAuthStore((s) => s.schoolId);
+  const role = primaryRole(user);
+  const rawItems = getNavItemsForRole(role);
+  const [allowSolvency, setAllowSolvency] = useState(
+    role === "DIRECTOR" || role === "SUPER_ADMIN",
+  );
   const unreadNotifications = useUnreadNotificationCount();
+
+  useEffect(() => {
+    if (role === "DIRECTOR" || role === "SUPER_ADMIN") {
+      setAllowSolvency(true);
+      return;
+    }
+    if (role !== "ADMINISTRATION") {
+      setAllowSolvency(false);
+      return;
+    }
+    let cancelled = false;
+    void getFeesAccess(schoolId)
+      .then((access) => {
+        if (!cancelled) setAllowSolvency(Boolean(access.canRecordPayments));
+      })
+      .catch(() => {
+        if (!cancelled) setAllowSolvency(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, schoolId]);
+
+  const items = useMemo(
+    () => filterSolvencyNav(rawItems, allowSolvency),
+    [allowSolvency, rawItems],
+  );
 
   function childLabel(child: NavChildItem): string {
     switch (child.kind) {
@@ -39,6 +83,8 @@ export function SidebarNav({ collapsed = false }: SidebarNavProps) {
         return tStaff(`tabs.${child.tab}`);
       case "students":
         return tStudents(`tabs.${child.tab}`);
+      case "studentsSolvency":
+        return tStudents("tabs.solvency");
       case "reporting":
         return tReporting(`tabs.${child.tab}`);
       case "grades":
@@ -46,7 +92,7 @@ export function SidebarNav({ collapsed = false }: SidebarNavProps) {
       case "timetable":
         return tTimetable(`tabs.${child.tab}`);
       default:
-        return String(child.tab);
+        return String(child.tab ?? "");
     }
   }
 

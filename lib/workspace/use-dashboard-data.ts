@@ -6,7 +6,7 @@ import {
   type DashboardSummary,
 } from "@/lib/api/dashboard";
 import { getRoleHomePath } from "@/lib/auth/workspaces";
-import { moduleListPath } from "@/lib/modules/tabs";
+import { moduleListPath, studentsSolvencyPath } from "@/lib/modules/tabs";
 import { staffListPath } from "@/lib/staff/routes";
 import { isAuthFailure } from "@/types/api";
 import type { AppRole } from "@/types/auth";
@@ -123,7 +123,7 @@ export function useDashboardData(options: {
         stats.push({
           key: "enrolled",
           value: counts.enrolledStudents,
-          href: moduleListPath(home, "students", "enrollments", "all"),
+          href: studentsSolvencyPath(home),
         });
       }
       if (counts.activeStaff != null) {

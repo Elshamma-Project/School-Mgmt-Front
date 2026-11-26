@@ -25,6 +25,25 @@ export async function listSolvencySnapshots(options: {
   return apiRequest<SolvencySnapshot[]>(`/api/v1/fees/solvency?${qs}`);
 }
 
+export type FeesUnpaidSummary = {
+  academicYearId: string;
+  enrollmentUnpaid: number;
+  installment1Unpaid: number;
+  installment2Unpaid: number;
+  installment3Unpaid: number;
+  insolventStudents: number;
+};
+
+export async function getFeesUnpaidSummary(options: {
+  academicYearId: string;
+  schoolId?: string | null;
+}): Promise<FeesUnpaidSummary> {
+  const qs = new URLSearchParams();
+  qs.set("academicYearId", options.academicYearId);
+  if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
+  return apiRequest<FeesUnpaidSummary>(`/api/v1/fees/unpaid-summary?${qs}`);
+}
+
 export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT";
 export type FeePaymentMethod = "CASH" | "MOBILE_MONEY" | "BANK_TRANSFER" | "OTHER";
 export type FeePaymentStatus = "RECORDED" | "VOID";
@@ -90,6 +109,7 @@ export type FeesAccessResponse = {
   canRead: boolean;
   canManageSchedules: boolean;
   canRecordPayments: boolean;
+  canManagePolicy?: boolean;
 };
 
 export async function getFeesAccess(

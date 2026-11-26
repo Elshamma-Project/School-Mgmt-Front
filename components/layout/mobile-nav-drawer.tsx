@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { NotificationCountBadge } from "@/components/notifications/notification-count-badge";
 import { Link, usePathname } from "@/i18n/navigation";
+import { getFeesAccess } from "@/lib/api/fees";
 import { isNavChildActive, isNavItemActive } from "@/lib/auth/nav-active";
 import { getNavItemsForRole, type NavChildItem, type NavItem } from "@/lib/auth/nav-config";
 import { useUnreadNotificationCount } from "@/lib/notifications/use-unread-count";
@@ -15,6 +16,17 @@ import { cn } from "@/lib/utils/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSchoolBrandStore } from "@/stores/school-brand-store";
 import { primaryRole } from "@/types/auth";
+
+function filterSolvencyNav(items: NavItem[], allowSolvency: boolean): NavItem[] {
+  if (allowSolvency) return items;
+  return items.map((entry) => {
+    if (!entry.children?.some((c) => c.kind === "studentsSolvency")) return entry;
+    return {
+      ...entry,
+      children: entry.children.filter((c) => c.kind !== "studentsSolvency"),
+    };
+  });
+}
 
 type MobileNavDrawerProps = {
   open: boolean;
@@ -37,10 +49,41 @@ export function MobileNavDrawer({ open, onOpenChange }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = useAuthStore((s) => s.user);
+  const schoolId = useAuthStore((s) => s.schoolId);
   const schoolName = useSchoolBrandStore((s) => s.displayName(locale));
-  const items = getNavItemsForRole(primaryRole(user));
+  const role = primaryRole(user);
+  const rawItems = getNavItemsForRole(role);
+  const [allowSolvency, setAllowSolvency] = useState(
+    role === "DIRECTOR" || role === "SUPER_ADMIN",
+  );
+  const items = useMemo(
+    () => filterSolvencyNav(rawItems, allowSolvency),
+    [allowSolvency, rawItems],
+  );
   const unreadNotifications = useUnreadNotificationCount();
   const titleId = useId();
+
+  useEffect(() => {
+    if (role === "DIRECTOR" || role === "SUPER_ADMIN") {
+      setAllowSolvency(true);
+      return;
+    }
+    if (role !== "ADMINISTRATION") {
+      setAllowSolvency(false);
+      return;
+    }
+    let cancelled = false;
+    void getFeesAccess(schoolId)
+      .then((access) => {
+        if (!cancelled) setAllowSolvency(Boolean(access.canRecordPayments));
+      })
+      .catch(() => {
+        if (!cancelled) setAllowSolvency(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, schoolId]);
 
   function childLabel(child: NavChildItem): string {
     switch (child.kind) {
@@ -50,6 +93,8 @@ export function MobileNavDrawer({ open, onOpenChange }: MobileNavDrawerProps) {
         return tStaff(`tabs.${child.tab}`);
       case "students":
         return tStudents(`tabs.${child.tab}`);
+      case "studentsSolvency":
+        return tStudents("tabs.solvency");
       case "reporting":
         return tReporting(`tabs.${child.tab}`);
       case "grades":
@@ -57,7 +102,7 @@ export function MobileNavDrawer({ open, onOpenChange }: MobileNavDrawerProps) {
       case "timetable":
         return tTimetable(`tabs.${child.tab}`);
       default:
-        return String(child.tab);
+        return String(child.tab ?? "");
     }
   }
 

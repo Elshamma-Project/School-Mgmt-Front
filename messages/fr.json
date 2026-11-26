@@ -1167,19 +1167,55 @@
       "total": "Total",
       "active": "Actifs",
       "inactive": "Inactifs",
-      "enrollments": "Inscriptions"
+      "enrollments": "Inscriptions",
+      "insolvent": "Insolvables",
+      "feeEnrollmentUnpaid": "Inscription impayée",
+      "feeInstallment1Unpaid": "1ʳᵉ tranche impayée",
+      "feeInstallment2Unpaid": "2ᵉ tranche impayée",
+      "feeInstallment3Unpaid": "3ᵉ tranche impayée"
     },
     "tabs": {
       "all": "Tous",
       "active": "Actifs",
       "inactive": "Inactifs",
-      "enrollments": "Inscriptions"
+      "solvency": "Solvabilité"
     },
     "search": {
       "all": "Nom, matricule, e-mail…",
       "active": "Nom, matricule…",
-      "inactive": "Nom, matricule…",
-      "enrollments": "Élève, classe, statut…"
+      "inactive": "Nom, matricule…"
+    },
+    "solvencyWorkspace": {
+      "pageHint": "Vue scolarité réservée à la direction et à la comptabilité.",
+      "yearLockedHint": "Année verrouillée : consultation possible, paiements selon les droits serveur.",
+      "loadError": "Impossible de charger la solvabilité.",
+      "accountError": "Impossible de charger le compte scolarité de l’élève.",
+      "forbiddenTitle": "Accès réservé",
+      "forbiddenDescription": "Cette page est réservée au directeur et aux administrateurs avec le privilège comptabilité.",
+      "backToStudents": "Retour aux élèves",
+      "searchLabel": "Rechercher un élève",
+      "searchPlaceholder": "Nom, matricule ou e-mail…",
+      "clearSearch": "Effacer la recherche",
+      "searchEmpty": "Aucun élève ne correspond.",
+      "backToOverview": "Vue d’ensemble",
+      "noScheduleTitle": "Pas de barème applicable",
+      "detailDue": "Échéances & soldes",
+      "detailPayments": "Paiements enregistrés",
+      "noPayments": "Aucun paiement enregistré pour cette année.",
+      "paidOfDue": "Payé {paid} / dû {due}",
+      "dueOnPaid": "Échéance {date} · payé {paid} / dû {due}",
+      "chartStatusTitle": "Répartition solvabilité",
+      "chartStatusHint": "Élèves actifs selon le statut dérivé de l’année en cours.",
+      "chartTotal": "Actifs",
+      "chartUnpaidTitle": "Impayés par échéance",
+      "chartUnpaidHint": "Nombre d’élèves avec une échéance due non soldée.",
+      "insolventCount": "{count, plural, one {# élève insolvable} other {# élèves insolvables}}",
+      "bars": {
+        "enrollment": "Inscription",
+        "installment1": "1ʳᵉ tranche",
+        "installment2": "2ᵉ tranche",
+        "installment3": "3ᵉ tranche"
+      }
     },
     "columns": {
       "name": "Nom",
@@ -1223,6 +1259,7 @@
       "sexFemale": "Féminin",
       "sexUnknown": "Non renseigné",
       "age": "Âge",
+      "solvency": "Solvabilité",
       "pageSize": "Par page",
       "pageSizeOption": "{size}",
       "ageBands": {
@@ -1265,9 +1302,18 @@
       "photoPresent": "Photo disponible",
       "photoMissing": "Aucune photo scolaire",
       "photoHint": "Utilisée sur les bulletins et la carte scolaire.",
+      "photoAdd": "Ajouter une photo scolaire",
+      "photoChange": "Changer la photo scolaire",
+      "photoSaved": "Photo scolaire enregistrée",
+      "photoBadType": "Formats acceptés : JPEG, PNG ou WebP",
+      "photoTooLarge": "Image trop lourde (max. 512 Ko)",
+      "photoActionAdd": "Ajouter la photo",
+      "photoActionChange": "Changer la photo",
       "guardiansSection": "Parents / tuteurs",
       "guardiansEmpty": "Aucun tuteur lié à cette fiche.",
       "primaryGuardian": "Principal",
+      "guardianLogin": "Compte : {username}",
+      "guardianNoLogin": "Aucun compte de connexion",
       "relationship": {
         "FATHER": "Père",
         "MOTHER": "Mère",
@@ -1291,11 +1337,14 @@
       "averagesHint": "Basé sur les bulletins annuels générés.",
       "averagesEmpty": "Aucun bulletin annuel disponible pour tracer l’évolution.",
       "averagesAria": "Évolution de la moyenne annuelle",
-      "gradesSection": "Notes par année",
-      "gradesYearPicker": "Année scolaire des notes",
-      "gradesEmpty": "Aucune note de séquence pour cette année.",
-      "subject": "Matière",
-      "unknownSubject": "Matière",
+      "bulletinsSection": "Bulletins",
+      "bulletinsHint": "Les notes détaillées figurent dans chaque bulletin. Filtrez par année pour retracer le parcours.",
+      "bulletinsYearPicker": "Année scolaire des bulletins",
+      "bulletinsAllYears": "Toutes",
+      "bulletinsEmpty": "Aucun bulletin généré pour cette année.",
+      "bulletinOpen": "Ouvrir PDF",
+      "bulletinOpening": "Ouverture…",
+      "bulletinPdfError": "Impossible d’ouvrir le bulletin PDF.",
       "bulletinAnnual": "Annuel",
       "bulletinPeriod": "{type} {n}",
       "feesSection": "Scolarité & solvabilité",
@@ -1354,10 +1403,6 @@
       "inactive": {
         "title": "Aucun élève inactif",
         "description": "Les fiches désactivées apparaissent ici."
-      },
-      "enrollments": {
-        "title": "Aucune inscription",
-        "description": "Les inscriptions de l’année courante apparaîtront ici."
       }
     }
   },

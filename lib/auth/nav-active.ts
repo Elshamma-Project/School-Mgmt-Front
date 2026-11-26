@@ -158,7 +158,10 @@ export function isNavChildActive(
     case "staff":
       return staffTabFromLocation(pathname, searchParams) === child.tab;
     case "students":
+      if (pathname.includes("/students/solvency")) return false;
       return studentTabFromLocation(pathname, searchParams) === child.tab;
+    case "studentsSolvency":
+      return pathname.includes("/students/solvency");
     case "reporting":
       return reportingTabFromLocation(pathname, searchParams) === child.tab;
     case "grades":

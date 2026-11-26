@@ -25,6 +25,7 @@ import {
   REPORTING_TABS,
   STUDENT_TABS,
   TIMETABLE_TABS,
+  studentsSolvencyPath,
   type GradesTab,
   type ReportingTab,
   type StudentTab,
@@ -60,6 +61,7 @@ export type NavChildKind =
   | "academic"
   | "staff"
   | "students"
+  | "studentsSolvency"
   | "reporting"
   | "grades"
   | "timetable";
@@ -68,7 +70,8 @@ export type NavChildKind =
 export type NavChildItem = {
   href: NavHref;
   kind: NavChildKind;
-  tab: AcademicTab | StaffListTab | StudentTab | ReportingTab | GradesTab | TimetableTab;
+  /** Absent pour `studentsSolvency` (route dédiée). */
+  tab?: AcademicTab | StaffListTab | StudentTab | ReportingTab | GradesTab | TimetableTab;
 };
 
 export type NavItem = {
@@ -103,12 +106,19 @@ function staffNavChildren(home: `/${string}`, role: AppRole): NavChildItem[] {
   }));
 }
 
-function studentsNavChildren(home: `/${string}`): NavChildItem[] {
-  return STUDENT_TABS.map((tab) => ({
+function studentsNavChildren(home: `/${string}`, includeSolvency: boolean): NavChildItem[] {
+  const children: NavChildItem[] = STUDENT_TABS.map((tab) => ({
     href: moduleListPath(home, "students", tab, "all"),
     kind: "students" as const,
     tab,
   }));
+  if (includeSolvency) {
+    children.push({
+      href: studentsSolvencyPath(home),
+      kind: "studentsSolvency",
+    });
+  }
+  return children;
 }
 
 function reportingNavChildren(home: `/${string}`): NavChildItem[] {
@@ -193,9 +203,15 @@ export function getNavItemsForRole(role: AppRole | null): NavItem[] {
         ...sharedTail,
       ];
     case "ADMINISTRATION":
+      // Solvabilité : affichée dans la nav ; le front masque si !canRecordPayments (ACCOUNTANT).
       return [
         item(home, "home", LayoutDashboard),
-        item(`${home}/students`, "students", GraduationCap, studentsNavChildren(home)),
+        item(
+          `${home}/students`,
+          "students",
+          GraduationCap,
+          studentsNavChildren(home, true),
+        ),
         item(`${home}/staff`, "staff", Users, staffNavChildren(home, role)),
         item(`${home}/academic`, "academic", BookOpen, academicNavChildren(home)),
         item(
@@ -211,7 +227,12 @@ export function getNavItemsForRole(role: AppRole | null): NavItem[] {
     case "DIRECTOR":
       return [
         item(home, "home", LayoutDashboard),
-        item(`${home}/students`, "students", GraduationCap, studentsNavChildren(home)),
+        item(
+          `${home}/students`,
+          "students",
+          GraduationCap,
+          studentsNavChildren(home, true),
+        ),
         item(`${home}/staff`, "staff", Users, staffNavChildren(home, role)),
         item(`${home}/academic`, "academic", BookOpen, academicNavChildren(home)),
         item(

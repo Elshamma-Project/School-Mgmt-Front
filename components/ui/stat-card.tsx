@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils/cn";
 
-export type StatTone = "blue" | "green" | "amber" | "slate";
+export type StatTone = "blue" | "green" | "amber" | "slate" | "danger";
 
 type StatCardProps = {
   label: string;
@@ -36,6 +36,11 @@ const toneStyles: Record<StatTone, { icon: string; value: string; ring: string }
     icon: "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
     value: "text-[var(--ios-label)]",
     ring: "ring-[color-mix(in_srgb,var(--ios-fill-tertiary)_55%,transparent)]",
+  },
+  danger: {
+    icon: "bg-[var(--ios-danger-soft)] text-[var(--ios-danger)]",
+    value: "text-[var(--ios-danger)]",
+    ring: "ring-[color-mix(in_srgb,var(--ios-danger)_35%,transparent)]",
   },
 };
 

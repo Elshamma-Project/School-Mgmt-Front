@@ -152,11 +152,27 @@ export async function fetchStudentSchoolPhotoBlob(
   try {
     return await apiRequest<Blob>(
       `/api/v1/students/${encodeURIComponent(id)}/school-photo${suffix}`,
-      { responseType: "blob", clearSessionOnFailure: false },
+      { responseType: "blob", clearSessionOnFailure: false, cache: "no-store" },
     );
   } catch {
     return null;
   }
+}
+
+/** Photo scolaire (bulletin / carte) — distincte de l’avatar compte. */
+export async function uploadStudentSchoolPhoto(
+  id: string,
+  file: File,
+  schoolId?: string | null,
+): Promise<StudentResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<StudentResponse>(
+    `/api/v1/students/${encodeURIComponent(id)}/school-photo${suffix}`,
+    { method: "PUT", body: form },
+  );
 }
 
 export type GuardianResponse = {
@@ -165,8 +181,14 @@ export type GuardianResponse = {
   lastName: string;
   firstName: string;
   fullName: string;
+  sex?: "MALE" | "FEMALE" | null;
+  profession?: string | null;
   contact: StudentContactDto;
   active: boolean;
+  /** Compte parent lié (UserAccount GUARDIAN). */
+  hasLoginAccount?: boolean;
+  /** E-mail / username de connexion du compte parent. */
+  loginUsername?: string | null;
 };
 
 export async function getGuardian(

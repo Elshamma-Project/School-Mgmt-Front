@@ -8,6 +8,7 @@ import {
   type MouseEvent,
 } from "react";
 import {
+  AlertTriangle,
   Cake,
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   UserRound,
   Users,
   VenusAndMars,
+  Wallet,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -44,7 +46,9 @@ import {
   type SectionCode,
 } from "@/lib/api/academic";
 import {
+  getFeesUnpaidSummary,
   listSolvencySnapshots,
+  type FeesUnpaidSummary,
   type SolvencyStatus,
 } from "@/lib/api/fees";
 import {
@@ -52,7 +56,6 @@ import {
   listEnrollments,
   listStudents,
   reactivateStudent,
-  type EnrollmentResponse,
   type StudentResponse,
 } from "@/lib/api/student";
 import { userHasCapability } from "@/lib/auth/permissions";
@@ -61,6 +64,7 @@ import {
   moduleListPath,
   parseStudentTab,
   STUDENT_TABS,
+  studentsSolvencyPath,
   type StudentTab,
 } from "@/lib/modules/tabs";
 import {
@@ -150,7 +154,6 @@ export function StudentsHubView() {
   const [yearLocked, setYearLocked] = useState(false);
   const [yearId, setYearId] = useState<string | null>(null);
   const [students, setStudents] = useState<StudentResponse[]>([]);
-  const [enrollments, setEnrollments] = useState<EnrollmentResponse[]>([]);
   const [classes, setClasses] = useState<SchoolClassResponse[]>([]);
   /** studentId → classe / section (année courante). */
   const [placementByStudentId, setPlacementByStudentId] = useState<
@@ -159,6 +162,7 @@ export function StudentsHubView() {
   const [solvencyByStudentId, setSolvencyByStudentId] = useState<
     Record<string, SolvencyStatus>
   >({});
+  const [unpaidSummary, setUnpaidSummary] = useState<FeesUnpaidSummary | null>(null);
   const [filterSection, setFilterSection] = useState<SectionFilter>("all");
   const [filterClassId, setFilterClassId] = useState<string>("all");
   const [filterSex, setFilterSex] = useState<SexFilter>("all");
@@ -206,7 +210,6 @@ export function StudentsHubView() {
             schoolId,
           }),
         ]);
-        setEnrollments(enrollmentsPage.content);
         setClasses(classesPage.content);
         const classById = Object.fromEntries(
           classesPage.content.map((c) => [c.id, c]),
@@ -242,21 +245,28 @@ export function StudentsHubView() {
         } else {
           setSolvencyByStudentId({});
         }
+        try {
+          setUnpaidSummary(
+            await getFeesUnpaidSummary({ academicYearId: year.id, schoolId }),
+          );
+        } catch {
+          setUnpaidSummary(null);
+        }
       } else {
-        setEnrollments([]);
         setClasses([]);
         setPlacementByStudentId({});
         setSolvencyByStudentId({});
+        setUnpaidSummary(null);
       }
     } catch (error) {
       if (isAuthFailure(error)) return;
       if (error instanceof ApiError) notify.error(error.message);
       else notify.error(t("loadError"));
       setStudents([]);
-      setEnrollments([]);
       setClasses([]);
       setPlacementByStudentId({});
       setSolvencyByStudentId({});
+      setUnpaidSummary(null);
     } finally {
       setLoading(false);
     }
@@ -367,29 +377,27 @@ export function StudentsHubView() {
   const studentTo = Math.min(studentTotal, (safeStudentPage + 1) * pageSize);
   const showStudentPager = studentTotalPages > 1;
 
-  const filteredEnrollments = useMemo(() => {
-    if (!q) return enrollments;
-    return enrollments.filter((e) =>
-      [e.studentId, e.classId, e.status, e.studentFullName, e.studentMatricule]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [enrollments, q]);
-
   const stats = useMemo(
     () => ({
       total: students.length,
       active: students.filter((s) => s.active).length,
       inactive: students.filter((s) => !s.active).length,
-      enrollments: enrollments.length,
+      insolvent:
+        unpaidSummary?.insolventStudents ??
+        Object.values(solvencyByStudentId).filter((s) => s === "INSOLVENT").length,
+      feeEnrollmentUnpaid: unpaidSummary?.enrollmentUnpaid ?? 0,
+      feeT1Unpaid: unpaidSummary?.installment1Unpaid ?? 0,
+      feeT2Unpaid: unpaidSummary?.installment2Unpaid ?? 0,
+      feeT3Unpaid: unpaidSummary?.installment3Unpaid ?? 0,
     }),
-    [enrollments.length, students],
+    [solvencyByStudentId, students, unpaidSummary],
   );
 
-  const showing =
-    tab === "enrollments" ? filteredEnrollments : pagedStudents;
+  const showing = pagedStudents;
+
+  function openSolvencyWorkspace() {
+    router.push(studentsSolvencyPath(workspaceHome));
+  }
 
   function openDetail(student: StudentResponse) {
     router.push(studentDetailPath(workspaceHome, student.id));
@@ -578,12 +586,46 @@ export function StudentsHubView() {
           icon={<UserRound className="size-[18px] stroke-[1.75]" aria-hidden />}
         />
         <StatCard
-          label={t("stats.enrollments")}
-          value={stats.enrollments}
+          label={t("stats.insolvent")}
+          value={stats.insolvent}
+          loading={loading}
+          tone="danger"
+          onSelect={openSolvencyWorkspace}
+          icon={<AlertTriangle className="size-[18px] stroke-[1.75]" aria-hidden />}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <StatCard
+          label={t("stats.feeEnrollmentUnpaid")}
+          value={stats.feeEnrollmentUnpaid}
+          loading={loading}
+          tone="danger"
+          onSelect={openSolvencyWorkspace}
+          icon={<Wallet className="size-[18px] stroke-[1.75]" aria-hidden />}
+        />
+        <StatCard
+          label={t("stats.feeInstallment1Unpaid")}
+          value={stats.feeT1Unpaid}
           loading={loading}
           tone="amber"
-          active={tab === "enrollments"}
-          onSelect={() => selectTab("enrollments")}
+          onSelect={openSolvencyWorkspace}
+          icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
+        />
+        <StatCard
+          label={t("stats.feeInstallment2Unpaid")}
+          value={stats.feeT2Unpaid}
+          loading={loading}
+          tone="amber"
+          onSelect={openSolvencyWorkspace}
+          icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
+        />
+        <StatCard
+          label={t("stats.feeInstallment3Unpaid")}
+          value={stats.feeT3Unpaid}
+          loading={loading}
+          tone="amber"
+          onSelect={openSolvencyWorkspace}
           icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
         />
       </div>
@@ -598,8 +640,7 @@ export function StudentsHubView() {
         searchPlaceholder={t(`search.${tab}`)}
       />
 
-      {tab !== "enrollments" ? (
-        <div className="flex flex-col gap-2.5 rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-3.5 shadow-[var(--ios-shadow)]">
+      <div className="flex flex-col gap-2.5 rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-3.5 shadow-[var(--ios-shadow)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
               {t("filters.title")}
@@ -713,7 +754,6 @@ export function StudentsHubView() {
             </label>
           </div>
         </div>
-      ) : null}
 
       {loading ? (
         <HubLoadingRows />
@@ -723,68 +763,6 @@ export function StudentsHubView() {
           description={t(`empty.${tab}.description`)}
           icon={<GraduationCap className="size-9 stroke-[1.5]" aria-hidden />}
         />
-      ) : tab === "enrollments" ? (
-        <>
-          <ul className="space-y-2.5 md:hidden">
-            {filteredEnrollments.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-3.5 shadow-[var(--ios-shadow)]"
-              >
-                <p className="text-[13px] font-semibold text-[var(--ios-label)]">{item.status}</p>
-                <p className="mt-1 font-mono text-[11px] text-[var(--ios-secondary-label)]">
-                  {item.studentFullName || item.studentId}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--ios-secondary-label)]">
-                  {item.classId}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <HubTableShell countLabel={t("tableCount", { count: filteredEnrollments.length })}>
-            <table className="w-full min-w-[720px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[var(--ios-separator)] bg-[color-mix(in_srgb,var(--ios-fill)_42%,var(--ios-card))]">
-                  <th className="px-5 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                    {t("columns.studentId")}
-                  </th>
-                  <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                    {t("columns.classId")}
-                  </th>
-                  <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                    {t("columns.status")}
-                  </th>
-                  <th className="px-5 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                    {t("columns.year")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEnrollments.map((item, index) => (
-                  <tr
-                    key={item.id}
-                    className={cn(
-                      "border-b border-[var(--ios-separator)]/55 last:border-b-0",
-                      index % 2 === 1 &&
-                        "bg-[color-mix(in_srgb,var(--ios-fill)_22%,transparent)]",
-                    )}
-                  >
-                    <td className="px-5 py-3.5 font-mono text-[12px] text-[var(--ios-label)]">
-                      {item.studentFullName || item.studentId}
-                    </td>
-                    <td className="px-3 py-3.5 font-mono text-[12px] text-[var(--ios-secondary-label)]">
-                      {item.classId}
-                    </td>
-                    <td className="px-3 py-3.5 text-[12px] text-[var(--ios-label)]">{item.status}</td>
-                    <td className="px-5 py-3.5 text-[12px] text-[var(--ios-secondary-label)]">
-                      {yearId === item.academicYearId ? yearLabel : item.academicYearId}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </HubTableShell>
-        </>
       ) : (
         <>
           {showStudentPager ? (

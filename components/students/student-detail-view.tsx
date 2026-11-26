@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AtSign,
   Cake,
+  Camera,
+  FileText,
   Flag,
   GraduationCap,
   Hash,
@@ -21,7 +23,10 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { StaffSexMark } from "@/components/staff/staff-sex-mark";
 import { StudentFeePaymentDialog } from "@/components/students/student-fee-payment-dialog";
-import { StudentSchoolPhoto } from "@/components/students/student-school-photo";
+import {
+  StudentSchoolPhoto,
+  type StudentSchoolPhotoHandle,
+} from "@/components/students/student-school-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -31,11 +36,7 @@ import { GroupedList, GroupedListItem } from "@/components/ui/grouped-list";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "@/i18n/navigation";
-import {
-  listClassSubjects,
-  listSubjects,
-  localizedLabel,
-} from "@/lib/api/academic";
+import { localizedLabel } from "@/lib/api/academic";
 import {
   getFeesAccess,
   getStudentFeeAccount,
@@ -43,10 +44,7 @@ import {
   type StudentFeeAccountResponse,
 } from "@/lib/api/fees";
 import {
-  listStudentSequenceMarks,
-  type SequenceMarkSummaryDto,
-} from "@/lib/api/grading";
-import {
+  downloadReportCardPdf,
   listReportCardsForStudent,
   type ReportCardSummaryResponse,
 } from "@/lib/api/reporting";
@@ -91,12 +89,6 @@ type FeeHistoryRow = {
     paidAt: string | null;
     punctuality: Punctuality;
   }>;
-};
-
-type GradeRow = {
-  classSubjectId: string;
-  subjectLabel: string;
-  bySession: Record<number, SequenceMarkSummaryDto | undefined>;
 };
 
 function toNumber(value: string | number | null | undefined): number | null {
@@ -291,26 +283,28 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
   const setCrumbs = usePageHeadingStore((s) => s.setCrumbs);
   const setBackHref = usePageHeadingStore((s) => s.setBackHref);
   const clearOverride = usePageHeadingStore((s) => s.clearOverride);
+  const photoSectionRef = useRef<StudentSchoolPhotoHandle>(null);
 
   const listHref = studentListPath(workspaceHome);
 
   const [student, setStudent] = useState<StudentResponse | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [years, setYears] = useState<StudentYearRecordResponse[]>([]);
   const [reportCards, setReportCards] = useState<ReportCardSummaryResponse[]>([]);
   const [feeAccounts, setFeeAccounts] = useState<StudentFeeAccountResponse[]>([]);
   const [guardians, setGuardians] = useState<
     Array<{ link: StudentResponse["guardians"][number]; profile: GuardianResponse | null }>
   >([]);
-  const [marks, setMarks] = useState<SequenceMarkSummaryDto[]>([]);
-  const [subjectByClassSubject, setSubjectByClassSubject] = useState<Record<string, string>>({});
   const [selectedYearId, setSelectedYearId] = useState<string>("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [gradesLoading, setGradesLoading] = useState(false);
   const [cardBusy, setCardBusy] = useState(false);
+  const [bulletinBusyId, setBulletinBusyId] = useState<string | null>(null);
   const [pendingKind, setPendingKind] = useState<"deactivate" | "reactivate" | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  /** Source de vérité serveur : GET /fees/access (Direction / Super-admin / Admin+ACCOUNTANT). */
   const [canRecordPayments, setCanRecordPayments] = useState(false);
+  const [feesAccessReady, setFeesAccessReady] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<
     "ENROLLMENT" | `INSTALLMENT:${number}` | null
@@ -344,13 +338,18 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
         listReportCardsForStudent(id, { schoolId }).catch(
           () => [] as ReportCardSummaryResponse[],
         ),
-        getFeesAccess(schoolId).catch(() => ({
-          canRead: false,
-          canManageSchedules: false,
-          canRecordPayments: false,
-        })),
+        getFeesAccess(schoolId)
+          .then((access) => ({ ...access, _ok: true as const }))
+          .catch(() => ({
+            canRead: false,
+            canManageSchedules: false,
+            canRecordPayments: false,
+            canManagePolicy: false,
+            _ok: false as const,
+          })),
       ]);
-      setCanRecordPayments(Boolean(feesAccess.canRecordPayments));
+      setCanRecordPayments(feesAccess.canRecordPayments === true);
+      setFeesAccessReady(feesAccess._ok);
 
       const sortedYears = [...record.years].sort((a, b) =>
         (a.enrolledOn || a.academicYearLabel || "").localeCompare(
@@ -360,8 +359,9 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       setYears(sortedYears);
       setReportCards(cards);
       setSelectedYearId((prev) => {
+        if (prev === "__all__") return prev;
         if (prev && sortedYears.some((y) => y.academicYearId === prev)) return prev;
-        return sortedYears[sortedYears.length - 1]?.academicYearId ?? "";
+        return sortedYears[sortedYears.length - 1]?.academicYearId ?? "__all__";
       });
 
       const accounts = await Promise.all(
@@ -398,6 +398,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       setFeeAccounts([]);
       setGuardians([]);
       setCanRecordPayments(false);
+      setFeesAccessReady(false);
       applyCrumbs();
       if (error instanceof ApiError) notify.error(error.message);
       else notify.error(t("loadError"));
@@ -429,67 +430,6 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
     return () => clearOverride();
   }, [clearOverride, load]);
 
-  useEffect(() => {
-    if (!student || !selectedYearId) {
-      setMarks([]);
-      setSubjectByClassSubject({});
-      return;
-    }
-    let cancelled = false;
-    setGradesLoading(true);
-    void (async () => {
-      try {
-        const [markRows, subjectsPage] = await Promise.all([
-          listStudentSequenceMarks({
-            studentId: student.id,
-            academicYearId: selectedYearId,
-            schoolId,
-          }),
-          listSubjects({ page: 0, size: 200, active: true, schoolId }),
-        ]);
-        if (cancelled) return;
-        setMarks(markRows);
-
-        const classIds = [...new Set(markRows.map((m) => m.classId))];
-        const subjectById = new Map(subjectsPage.content.map((s) => [s.id, s]));
-        const subjectMap: Record<string, string> = {};
-        await Promise.all(
-          classIds.map(async (classId) => {
-            try {
-              const page = await listClassSubjects({
-                classId,
-                page: 0,
-                size: 100,
-                active: true,
-                schoolId,
-              });
-              for (const cs of page.content) {
-                const subj = subjectById.get(cs.subjectId);
-                subjectMap[cs.id] = subj
-                  ? localizedLabel(subj.name, locale)
-                  : cs.subjectId;
-              }
-            } catch {
-              /* libellés optionnels */
-            }
-          }),
-        );
-        if (!cancelled) setSubjectByClassSubject(subjectMap);
-      } catch (error) {
-        if (isAuthFailure(error)) return;
-        if (!cancelled) {
-          setMarks([]);
-          setSubjectByClassSubject({});
-        }
-      } finally {
-        if (!cancelled) setGradesLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [locale, schoolId, selectedYearId, student]);
-
   async function confirmAction() {
     if (!student || !pendingKind) return;
     setActionBusy(true);
@@ -518,6 +458,14 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       null,
     [currentYear?.academicYearId, feeAccounts],
   );
+
+  /** Boutons paiement : droit serveur confirmé + année + barème applicable. */
+  const showPaymentActions =
+    feesAccessReady &&
+    canRecordPayments &&
+    Boolean(currentYear) &&
+    currentFee != null &&
+    currentFee.solvency !== "NOT_APPLICABLE";
 
   const feeHistory = useMemo((): FeeHistoryRow[] => {
     return years.map((year) => {
@@ -579,35 +527,50 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
     });
   }, [reportCards, years]);
 
-  const sessions = useMemo(() => {
-    const set = new Set(marks.map((m) => m.sessionNumber));
-    return [...set].sort((a, b) => a - b);
-  }, [marks]);
+  const yearCards = useMemo(() => {
+    const filtered =
+      selectedYearId === "__all__"
+        ? reportCards
+        : reportCards.filter((c) => c.academicYearId === selectedYearId);
+    return [...filtered].sort((a, b) => {
+      const yearCmp = a.academicYearId.localeCompare(b.academicYearId);
+      if (yearCmp !== 0) return yearCmp;
+      const order = (type: string) => {
+        const u = (type || "").toUpperCase();
+        if (u === "SEQUENCE") return 0;
+        if (u === "TERM") return 1;
+        if (u === "ANNUAL") return 2;
+        return 3;
+      };
+      const typeCmp = order(a.periodType) - order(b.periodType);
+      if (typeCmp !== 0) return typeCmp;
+      return (a.periodNumber ?? 0) - (b.periodNumber ?? 0);
+    });
+  }, [reportCards, selectedYearId]);
 
-  const gradeRows = useMemo((): GradeRow[] => {
-    const map = new Map<string, GradeRow>();
-    for (const mark of marks) {
-      let row = map.get(mark.classSubjectId);
-      if (!row) {
-        row = {
-          classSubjectId: mark.classSubjectId,
-          subjectLabel:
-            subjectByClassSubject[mark.classSubjectId] || t("detail.unknownSubject"),
-          bySession: {},
-        };
-        map.set(mark.classSubjectId, row);
-      }
-      row.bySession[mark.sessionNumber] = mark;
+  async function openBulletinPdf(card: ReportCardSummaryResponse) {
+    setBulletinBusyId(card.id);
+    try {
+      const blob = await downloadReportCardPdf(card.id, schoolId);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      if (isAuthFailure(error)) return;
+      notify.error(t("detail.bulletinPdfError"));
+    } finally {
+      setBulletinBusyId(null);
     }
-    return [...map.values()].sort((a, b) =>
-      a.subjectLabel.localeCompare(b.subjectLabel, locale),
-    );
-  }, [locale, marks, subjectByClassSubject, t]);
+  }
 
-  const yearCards = useMemo(
-    () => reportCards.filter((c) => c.academicYearId === selectedYearId),
-    [reportCards, selectedYearId],
-  );
+  function bulletinLabel(card: ReportCardSummaryResponse): string {
+    const type = (card.periodType || "").toUpperCase();
+    if (type === "ANNUAL") return t("detail.bulletinAnnual");
+    return t("detail.bulletinPeriod", {
+      type: card.periodType,
+      n: card.periodNumber ?? "—",
+    });
+  }
 
   async function downloadSchoolCard() {
     if (!student) return;
@@ -655,14 +618,12 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
   if (loading) {
     return (
       <div className="space-y-6 slide-up">
-        <div className="mx-auto flex w-full max-w-[560px] flex-col items-center">
-          <Skeleton className="size-20 rounded-full" />
-          <Skeleton className="mt-4 h-28 w-full rounded-[var(--radius-md)]" />
+        <Skeleton className="h-44 w-full rounded-[var(--radius-lg)]" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Skeleton className="h-52 w-full rounded-[var(--radius-lg)]" />
+          <Skeleton className="h-52 w-full rounded-[var(--radius-lg)]" />
         </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Skeleton className="h-48 w-full rounded-[var(--radius-md)]" />
-          <Skeleton className="h-48 w-full rounded-[var(--radius-md)]" />
-        </div>
+        <Skeleton className="h-40 w-full rounded-[var(--radius-lg)]" />
       </div>
     );
   }
@@ -690,98 +651,165 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       ? student.age
       : ageFromDateOfBirth(student.dateOfBirth);
   const currentSolvency = currentFee?.solvency ?? "NOT_APPLICABLE";
+  const addressLine =
+    [student.contact.address, student.contact.city].filter(Boolean).join(", ") || "—";
 
   return (
-    <div className="space-y-6 slide-up">
-      <section className="mx-auto flex w-full max-w-[560px] flex-col items-center text-center">
-        <StudentSchoolPhoto
-          studentId={student.id}
-          name={student.fullName}
-          hasPhoto={student.hasSchoolPhoto}
-          active={student.active}
-          schoolId={student.schoolId}
-          size="lg"
-          onUrlChange={setPhotoUrl}
+    <div className="space-y-5 slide-up md:space-y-6">
+      <section
+        className={cn(
+          "relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]",
+          !student.active && "opacity-[0.92]",
+        )}
+      >
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_0%_0%,color-mix(in_srgb,var(--ios-blue)_14%,transparent),transparent_55%),linear-gradient(135deg,color-mix(in_srgb,var(--ios-fill)_55%,transparent),transparent_60%)]"
+          aria-hidden
         />
-        <div className="mt-4 w-full overflow-hidden rounded-[var(--radius-md)] bg-[var(--ios-card)] shadow-[var(--ios-shadow)]">
-          <div className="px-5 pb-3 pt-5">
-            <h2 className="text-[var(--text-title2)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
-              {student.fullName}
-            </h2>
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-              <p className="truncate text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-                {student.matricule
-                  ? `${t("columns.matricule")} · ${student.matricule}`
-                  : t("noMatricule")}
-              </p>
-              <StaffSexMark
-                sex={student.sex}
-                label={student.sex ? t(`sexShort.${student.sex}`) : undefined}
-                undefinedLabel={t("sexUndefined")}
-              />
-              <p className="text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-                {age != null ? t("ageYears", { age }) : t("ageUnknown")}
-              </p>
-            </div>
-            {currentYear?.className ? (
-              <p className="mt-2 text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
-                {currentYear.className}
-                {currentYear.academicYearLabel ? ` · ${currentYear.academicYearLabel}` : ""}
-              </p>
-            ) : null}
-          </div>
-          <div className="mx-5 border-t border-[var(--ios-separator)]" />
-          <div className="flex flex-wrap items-center justify-center gap-2 px-5 py-3.5">
-            <Badge tone={student.active ? "success" : "neutral"} className="gap-1.5 pl-1.5">
-              <span className="size-1.5 shrink-0 rounded-full bg-current opacity-90" aria-hidden />
-              {student.active ? t("statusActive") : t("inactive")}
-            </Badge>
-            <Badge tone={solvencyTone(currentSolvency)} className="gap-1.5 pl-1.5">
-              <Wallet className="size-3 stroke-[2]" aria-hidden />
-              {t(`solvency.${currentSolvency}`)}
-            </Badge>
-            {currentYear?.repeater ? (
-              <Badge tone="warning">{t("detail.repeater")}</Badge>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-3 flex w-full flex-wrap justify-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            leadingIcon={<IdCard className="size-3.5 stroke-[1.75]" aria-hidden />}
-            loading={cardBusy}
-            onClick={() => void downloadSchoolCard()}
-          >
-            {t("detail.downloadSchoolCard")}
-          </Button>
-          {canManage ? (
-            student.active ? (
-              <Button
+        <div className="relative flex flex-col gap-5 p-4 sm:p-5 md:flex-row md:items-stretch md:gap-6 md:p-6">
+          <div className="flex shrink-0 flex-col items-start gap-3">
+            <StudentSchoolPhoto
+              ref={photoSectionRef}
+              studentId={student.id}
+              name={student.fullName}
+              hasPhoto={student.hasSchoolPhoto}
+              active={student.active}
+              schoolId={student.schoolId}
+              size="card"
+              editable={canManage}
+              onUrlChange={setPhotoUrl}
+              onUploaded={setStudent}
+              onBusyChange={setPhotoBusy}
+            />
+            {canManage ? (
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
-                leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
-                onClick={() => setPendingKind("deactivate")}
+                disabled={photoBusy}
+                onClick={() => photoSectionRef.current?.openPicker()}
+                className="pressable inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ios-blue)] disabled:opacity-50"
               >
-                {t("actionDeactivate")}
-              </Button>
+                <Camera className="size-3.5 stroke-[1.75]" aria-hidden />
+                {photoBusy
+                  ? tCommon("loading")
+                  : student.hasSchoolPhoto
+                    ? t("detail.photoActionChange")
+                    : t("detail.photoActionAdd")}
+              </button>
             ) : (
+              <p className="max-w-[104px] text-[10px] leading-snug text-[var(--ios-tertiary-label)]">
+                {t("detail.photoHint")}
+              </p>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--ios-tertiary-label)]">
+                    {currentYear?.className
+                      ? `${currentYear.className}${
+                          currentYear.academicYearLabel
+                            ? ` · ${currentYear.academicYearLabel}`
+                            : ""
+                        }`
+                      : t("noClass")}
+                  </p>
+                  <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em] text-[var(--ios-label)] sm:text-[30px]">
+                    {student.fullName}
+                  </h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--ios-secondary-label)]">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[12px]">
+                      <Hash className="size-3.5 shrink-0 stroke-[1.75]" aria-hidden />
+                      {student.matricule || t("noMatricule")}
+                    </span>
+                    <span className="text-[var(--ios-separator)]" aria-hidden>
+                      ·
+                    </span>
+                    <StaffSexMark
+                      sex={student.sex}
+                      label={student.sex ? t(`sexShort.${student.sex}`) : undefined}
+                      undefinedLabel={t("sexUndefined")}
+                    />
+                    <span className="text-[var(--ios-separator)]" aria-hidden>
+                      ·
+                    </span>
+                    <span>
+                      {age != null ? t("ageYears", { age }) : t("ageUnknown")}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Badge tone={student.active ? "success" : "neutral"} className="gap-1.5 pl-1.5">
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-current opacity-90"
+                      aria-hidden
+                    />
+                    {student.active ? t("statusActive") : t("inactive")}
+                  </Badge>
+                  <Badge tone={solvencyTone(currentSolvency)} className="gap-1.5 pl-1.5">
+                    <Wallet className="size-3 stroke-[2]" aria-hidden />
+                    {t(`solvency.${currentSolvency}`)}
+                  </Badge>
+                  {currentYear?.repeater ? (
+                    <Badge tone="warning">{t("detail.repeater")}</Badge>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ios-separator)]/60 pt-4">
               <Button
                 type="button"
                 size="sm"
-                leadingIcon={<Power className="size-3.5 stroke-[1.75]" aria-hidden />}
-                onClick={() => setPendingKind("reactivate")}
+                leadingIcon={<IdCard className="size-3.5 stroke-[1.75]" aria-hidden />}
+                loading={cardBusy}
+                onClick={() => void downloadSchoolCard()}
               >
-                {t("actionReactivate")}
+                {t("detail.downloadSchoolCard")}
               </Button>
-            )
-          ) : null}
+              {showPaymentActions ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  leadingIcon={<Banknote className="size-3.5 stroke-[1.75]" aria-hidden />}
+                  onClick={() => {
+                    setPaymentTarget(null);
+                    setPaymentOpen(true);
+                  }}
+                >
+                  {t("detail.recordPayment")}
+                </Button>
+              ) : null}
+              {canManage ? (
+                student.active ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
+                    onClick={() => setPendingKind("deactivate")}
+                  >
+                    {t("actionDeactivate")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    leadingIcon={<Power className="size-3.5 stroke-[1.75]" aria-hidden />}
+                    onClick={() => setPendingKind("reactivate")}
+                  >
+                    {t("actionReactivate")}
+                  </Button>
+                )
+              ) : null}
+            </div>
+          </div>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
         <GroupedList className="h-full min-h-0" header={t("detail.personalSection")}>
           <GroupedListItem>
             <DetailRow
@@ -833,10 +861,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
           <GroupedListItem>
             <DetailRow
               label={t("detail.address")}
-              value={
-                [student.contact.address, student.contact.city].filter(Boolean).join(", ") ||
-                "—"
-              }
+              value={addressLine}
               icon={<MapPin className="size-4 stroke-[1.75]" />}
               stacked
             />
@@ -844,60 +869,233 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
         </GroupedList>
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-        <GroupedList header={t("detail.photoSection")}>
+      <GroupedList header={t("detail.guardiansSection")}>
+        {guardians.length === 0 ? (
           <GroupedListItem className="block py-4">
-            <div className="flex items-center gap-4">
-              <StudentSchoolPhoto
-                studentId={student.id}
-                name={student.fullName}
-                hasPhoto={student.hasSchoolPhoto}
-                active={student.active}
-                schoolId={student.schoolId}
-                size="card"
-              />
-              <div className="min-w-0">
-                <p className="text-[var(--text-body)] font-medium text-[var(--ios-label)]">
-                  {student.hasSchoolPhoto
-                    ? t("detail.photoPresent")
-                    : t("detail.photoMissing")}
-                </p>
-                <p className="mt-1 text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-                  {t("detail.photoHint")}
-                </p>
-              </div>
-            </div>
+            <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
+              {t("detail.guardiansEmpty")}
+            </p>
           </GroupedListItem>
-        </GroupedList>
+        ) : (
+          <div className="grid grid-cols-1 divide-y divide-[var(--ios-separator)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            {guardians.map(({ link, profile }) => {
+              const gPhone = profile?.contact?.phones?.[0]?.trim() || null;
+              const gEmail = profile?.contact?.email?.trim() || null;
+              const login = profile?.loginUsername?.trim() || null;
+              const hasLogin = Boolean(profile?.hasLoginAccount && login);
+              const relation = `${t(`detail.relationship.${link.relationship}`)}${
+                link.primary ? ` · ${t("detail.primaryGuardian")}` : ""
+              }`;
+              const contactLine = [gEmail, gPhone].filter(Boolean).join(" · ");
+              const initials = (profile?.fullName || "?")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() ?? "")
+                .join("");
+              return (
+                <GroupedListItem
+                  key={link.guardianId}
+                  className="block border-b-0 py-4 last:border-b-0 sm:min-h-full"
+                >
+                  <div className="flex gap-3">
+                    <span
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--ios-fill)] text-[11px] font-semibold tracking-wide text-[var(--ios-secondary-label)]"
+                      aria-hidden
+                    >
+                      {initials || <Users className="size-4 stroke-[1.75]" />}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-[var(--text-body)] font-medium text-[var(--ios-label)]">
+                        {profile?.fullName || relation}
+                      </p>
+                      <p className="text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
+                        {relation}
+                      </p>
+                      {contactLine ? (
+                        <p className="truncate text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
+                          {contactLine}
+                        </p>
+                      ) : null}
+                      {canManage || hasLogin ? (
+                        <p
+                          className={
+                            hasLogin
+                              ? "text-[var(--text-footnote)] font-medium text-[var(--ios-blue)]"
+                              : "text-[var(--text-footnote)] text-[var(--ios-tertiary-label)]"
+                          }
+                        >
+                          {hasLogin
+                            ? t("detail.guardianLogin", { username: login })
+                            : t("detail.guardianNoLogin")}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                </GroupedListItem>
+              );
+            })}
+          </div>
+        )}
+      </GroupedList>
 
-        <GroupedList header={t("detail.guardiansSection")}>
-          {guardians.length === 0 ? (
-            <GroupedListItem className="block py-3">
-              <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
-                {t("detail.guardiansEmpty")}
+      <GroupedList header={t("detail.feesSection")} footer={t("detail.feesHint")}>
+        <GroupedListItem className="block space-y-4 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ios-blue)_12%,transparent)] text-[var(--ios-blue)]">
+              <GraduationCap className="size-4 stroke-[1.75]" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-[var(--ios-label)]">
+                {t("detail.feesCurrent")}
               </p>
-            </GroupedListItem>
-          ) : (
-            guardians.map(({ link, profile }) => (
-              <GroupedListItem key={link.guardianId}>
-                <DetailRow
-                  label={
-                    profile?.fullName ||
-                    t(`detail.relationship.${link.relationship}`)
-                  }
-                  value={`${t(`detail.relationship.${link.relationship}`)}${
-                    link.primary ? ` · ${t("detail.primaryGuardian")}` : ""
-                  }`}
-                  icon={<Users className="size-4 stroke-[1.75]" />}
-                  stacked
-                />
-              </GroupedListItem>
-            ))
-          )}
-        </GroupedList>
-      </div>
+              {currentFee?.classLabel ? (
+                <p className="text-[11px] text-[var(--ios-secondary-label)]">
+                  {currentFee.classLabel}
+                  {currentFee.currency ? ` · ${currentFee.currency}` : ""}
+                </p>
+              ) : null}
+            </div>
+            <Badge tone={solvencyTone(currentSolvency)} className="ml-1">
+              {t(`solvency.${currentSolvency}`)}
+            </Badge>
+            {showPaymentActions ? (
+              <Button
+                type="button"
+                size="sm"
+                className="ml-auto"
+                leadingIcon={<Banknote className="size-3.5 stroke-[1.75]" aria-hidden />}
+                onClick={() => {
+                  setPaymentTarget(null);
+                  setPaymentOpen(true);
+                }}
+              >
+                {t("detail.recordPayment")}
+              </Button>
+            ) : null}
+          </div>
 
+          {feeHistory.length === 0 ? (
+            <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
+              {t("detail.feesEmpty")}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {feeHistory.map((row, rowIndex) => (
+                <div
+                  key={row.academicYearId}
+                  className={cn(
+                    "overflow-hidden rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55",
+                    rowIndex === feeHistory.length - 1
+                      ? "bg-[color-mix(in_srgb,var(--ios-fill)_28%,var(--ios-card))]"
+                      : "bg-[var(--ios-card)]",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ios-separator)]/45 px-3.5 py-2.5">
+                    <p className="text-[13px] font-semibold text-[var(--ios-label)]">
+                      {row.yearLabel}
+                    </p>
+                    <Badge tone={solvencyTone(row.solvency)}>
+                      {t(`solvency.${row.solvency}`)}
+                    </Badge>
+                    {row.classLabel ? (
+                      <span className="text-[11px] text-[var(--ios-secondary-label)]">
+                        {row.classLabel}
+                      </span>
+                    ) : null}
+                    {rowIndex === feeHistory.length - 1 ? (
+                      <Badge tone="blue">{t("detail.currentYear")}</Badge>
+                    ) : null}
+                  </div>
+                  {row.items.length === 0 ? (
+                    <p className="px-3.5 py-3 text-[12px] text-[var(--ios-secondary-label)]">
+                      {t("detail.feesNoSchedule")}
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--ios-separator)]/45">
+                      {row.items.map((item) => {
+                        const toneBar =
+                          item.punctuality === "ON_TIME"
+                            ? "bg-[var(--ios-success)]"
+                            : item.punctuality === "LATE"
+                              ? "bg-[var(--ios-warning)]"
+                              : item.punctuality === "UNPAID"
+                                ? "bg-[var(--ios-danger)]"
+                                : "bg-[var(--ios-fill-tertiary)]";
+                        return (
+                          <li
+                            key={item.key}
+                            className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 text-[12px]"
+                          >
+                            <span
+                              className={cn("h-8 w-1 shrink-0 rounded-full", toneBar)}
+                              aria-hidden
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-[var(--ios-label)]">{item.label}</p>
+                              {item.dueDate ? (
+                                <p className="text-[11px] text-[var(--ios-secondary-label)]">
+                                  {t("detail.dueOn", {
+                                    date: formatDate(item.dueDate, locale),
+                                  })}
+                                  {item.paidAt
+                                    ? ` · ${formatInstantDate(item.paidAt, locale)}`
+                                    : ""}
+                                </p>
+                              ) : item.paidAt ? (
+                                <p className="text-[11px] text-[var(--ios-secondary-label)]">
+                                  {formatInstantDate(item.paidAt, locale)}
+                                </p>
+                              ) : null}
+                            </div>
+                            <Badge
+                              tone={
+                                item.punctuality === "ON_TIME"
+                                  ? "success"
+                                  : item.punctuality === "LATE"
+                                    ? "warning"
+                                    : item.punctuality === "UNPAID"
+                                      ? "danger"
+                                      : "neutral"
+                              }
+                            >
+                              {t(`detail.punctuality.${item.punctuality}`)}
+                            </Badge>
+                            {showPaymentActions &&
+                            row.academicYearId === currentYear?.academicYearId &&
+                            item.punctuality === "UNPAID" ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setPaymentTarget(
+                                    item.key === "enrollment"
+                                      ? "ENROLLMENT"
+                                      : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
+                                  );
+                                  setPaymentOpen(true);
+                                }}
+                              >
+                                {t("detail.markPaid")}
+                              </Button>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </GroupedListItem>
+      </GroupedList>
+
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
       <GroupedList
+        className="h-full min-h-0"
         header={t("detail.pathSection")}
         footer={
           years.length > 0 ? t("detail.pathCount", { count: years.length }) : undefined
@@ -956,11 +1154,12 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       </GroupedList>
 
       <GroupedList
+        className="h-full min-h-0"
         header={t("detail.averagesSection")}
         footer={t("detail.averagesHint")}
       >
-        <GroupedListItem className="block py-2">
-          <div className="mb-1 flex items-center gap-2 px-1 text-[var(--ios-secondary-label)]">
+        <GroupedListItem className="block py-3">
+          <div className="mb-2 flex items-center gap-2 px-1 text-[var(--ios-secondary-label)]">
             <TrendingUp className="size-4 stroke-[1.75]" aria-hidden />
             <span className="text-[var(--text-footnote)] font-medium">
               {t("detail.averagesTitle")}
@@ -973,234 +1172,98 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
           />
         </GroupedListItem>
       </GroupedList>
+      </div>
 
-      <GroupedList header={t("detail.gradesSection")}>
-        <GroupedListItem className="block space-y-3 py-3">
+      <GroupedList
+        header={t("detail.bulletinsSection")}
+        footer={t("detail.bulletinsHint")}
+      >
+        <GroupedListItem className="block space-y-3 py-4">
           {years.length > 0 ? (
             <SegmentedControl
               value={selectedYearId}
               onChange={setSelectedYearId}
-              ariaLabel={t("detail.gradesYearPicker")}
+              ariaLabel={t("detail.bulletinsYearPicker")}
               className="w-full overflow-x-auto"
-              options={years.map((y) => ({
-                value: y.academicYearId,
-                label: y.academicYearLabel || y.academicYearId.slice(-7),
-              }))}
+              options={[
+                { value: "__all__", label: t("detail.bulletinsAllYears") },
+                ...years.map((y) => ({
+                  value: y.academicYearId,
+                  label: y.academicYearLabel || y.academicYearId.slice(-7),
+                })),
+              ]}
             />
           ) : null}
 
-          {yearCards.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {yearCards.map((card) => (
-                <Badge
-                  key={card.id}
-                  tone={card.status === "PUBLISHED" ? "success" : "neutral"}
-                >
-                  {(card.periodType || "").toUpperCase() === "ANNUAL"
-                    ? t("detail.bulletinAnnual")
-                    : t("detail.bulletinPeriod", {
-                        type: card.periodType,
-                        n: card.periodNumber ?? "—",
-                      })}
-                  {toNumber(card.average) != null
-                    ? ` · ${toNumber(card.average)!.toFixed(2)}`
-                    : ""}
-                  {card.rank != null ? ` · #${card.rank}` : ""}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-
-          {gradesLoading ? (
-            <div className="space-y-2 py-2">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-3 w-1/2" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : gradeRows.length === 0 ? (
+          {yearCards.length === 0 ? (
             <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
-              {t("detail.gradesEmpty")}
+              {t("detail.bulletinsEmpty")}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--ios-separator)]/60">
-              <table className="w-full min-w-[480px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[var(--ios-separator)] bg-[color-mix(in_srgb,var(--ios-fill)_42%,var(--ios-card))]">
-                    <th className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                      {t("detail.subject")}
-                    </th>
-                    {sessions.map((s) => (
-                      <th
-                        key={s}
-                        className="px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]"
-                      >
-                        S{s}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {gradeRows.map((row, index) => (
-                    <tr
-                      key={row.classSubjectId}
-                      className={cn(
-                        "border-b border-[var(--ios-separator)]/55 last:border-b-0",
-                        index % 2 === 1 &&
-                          "bg-[color-mix(in_srgb,var(--ios-fill)_22%,transparent)]",
-                      )}
+            <ul className="space-y-2">
+              {yearCards.map((card) => {
+                const yearLabel =
+                  years.find((y) => y.academicYearId === card.academicYearId)
+                    ?.academicYearLabel || card.academicYearId;
+                const avg = toNumber(card.average);
+                const canOpen = ["PUBLISHED", "VALIDATED", "GENERATED", "DRAFT"].includes(
+                  (card.status || "").toUpperCase(),
+                );
+                return (
+                  <li
+                    key={card.id}
+                    className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55 bg-[color-mix(in_srgb,var(--ios-fill)_22%,transparent)] px-3.5 py-3"
+                  >
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--ios-card)] text-[var(--ios-secondary-label)] shadow-[var(--ios-shadow)]">
+                      <FileText className="size-4 stroke-[1.75]" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-medium text-[var(--ios-label)]">
+                        {bulletinLabel(card)}
+                        {selectedYearId === "__all__" ? ` · ${yearLabel}` : ""}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--ios-secondary-label)]">
+                        {[
+                          avg != null ? avg.toFixed(2) : null,
+                          card.rank != null ? `#${card.rank}` : null,
+                          card.status,
+                          formatInstantDate(card.generatedAt, locale),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <Badge
+                      tone={
+                        (card.status || "").toUpperCase() === "PUBLISHED"
+                          ? "success"
+                          : "neutral"
+                      }
                     >
-                      <td className="px-3 py-2 text-[12px] font-medium text-[var(--ios-label)]">
-                        {row.subjectLabel}
-                      </td>
-                      {sessions.map((s) => {
-                        const mark = row.bySession[s];
-                        const value = toNumber(mark?.value ?? null);
-                        return (
-                          <td
-                            key={s}
-                            className="px-2 py-2 text-center text-[12px] tabular-nums text-[var(--ios-label)]"
-                          >
-                            {mark?.status === "PENDING" || value == null
-                              ? "—"
-                              : value.toFixed(2)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </GroupedListItem>
-      </GroupedList>
-
-      <GroupedList header={t("detail.feesSection")} footer={t("detail.feesHint")}>
-        <GroupedListItem className="block space-y-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <GraduationCap className="size-4 text-[var(--ios-secondary-label)]" aria-hidden />
-            <span className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
-              {t("detail.feesCurrent")}
-            </span>
-            <Badge tone={solvencyTone(currentSolvency)}>
-              {t(`solvency.${currentSolvency}`)}
-            </Badge>
-            {currentFee?.classLabel ? (
-              <span className="text-[11px] text-[var(--ios-secondary-label)]">
-                {currentFee.classLabel}
-                {currentFee.currency ? ` · ${currentFee.currency}` : ""}
-              </span>
-            ) : null}
-            {canRecordPayments && currentYear ? (
-              <Button
-                type="button"
-                size="sm"
-                className="ml-auto"
-                leadingIcon={<Banknote className="size-3.5 stroke-[1.75]" aria-hidden />}
-                onClick={() => {
-                  setPaymentTarget(null);
-                  setPaymentOpen(true);
-                }}
-              >
-                {t("detail.recordPayment")}
-              </Button>
-            ) : null}
-          </div>
-
-          {feeHistory.length === 0 ? (
-            <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
-              {t("detail.feesEmpty")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {feeHistory.map((row) => (
-                <div
-                  key={row.academicYearId}
-                  className="rounded-[var(--radius-md)] border border-[var(--ios-separator)]/60 p-3"
-                >
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <p className="text-[13px] font-semibold text-[var(--ios-label)]">
-                      {row.yearLabel}
-                    </p>
-                    <Badge tone={solvencyTone(row.solvency)}>
-                      {t(`solvency.${row.solvency}`)}
+                      {card.status}
                     </Badge>
-                    {row.classLabel ? (
-                      <span className="text-[11px] text-[var(--ios-secondary-label)]">
-                        {row.classLabel}
-                      </span>
+                    {canOpen ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={bulletinBusyId === card.id}
+                        onClick={() => void openBulletinPdf(card)}
+                      >
+                        {bulletinBusyId === card.id
+                          ? t("detail.bulletinOpening")
+                          : t("detail.bulletinOpen")}
+                      </Button>
                     ) : null}
-                  </div>
-                  {row.items.length === 0 ? (
-                    <p className="text-[12px] text-[var(--ios-secondary-label)]">
-                      {t("detail.feesNoSchedule")}
-                    </p>
-                  ) : (
-                    <ul className="space-y-1.5">
-                      {row.items.map((item) => (
-                        <li
-                          key={item.key}
-                          className="flex flex-wrap items-center justify-between gap-2 text-[12px]"
-                        >
-                          <span className="text-[var(--ios-label)]">{item.label}</span>
-                          <span className="flex flex-wrap items-center gap-2">
-                            {item.dueDate ? (
-                              <span className="text-[var(--ios-secondary-label)]">
-                                {t("detail.dueOn", {
-                                  date: formatDate(item.dueDate, locale),
-                                })}
-                              </span>
-                            ) : null}
-                            <Badge
-                              tone={
-                                item.punctuality === "ON_TIME"
-                                  ? "success"
-                                  : item.punctuality === "LATE"
-                                    ? "warning"
-                                    : item.punctuality === "UNPAID"
-                                      ? "danger"
-                                      : "neutral"
-                              }
-                            >
-                              {t(`detail.punctuality.${item.punctuality}`)}
-                            </Badge>
-                            {item.paidAt ? (
-                              <span className="text-[11px] text-[var(--ios-secondary-label)]">
-                                {formatInstantDate(item.paidAt, locale)}
-                              </span>
-                            ) : null}
-                            {canRecordPayments &&
-                            row.academicYearId === currentYear?.academicYearId &&
-                            item.punctuality === "UNPAID" ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setPaymentTarget(
-                                    item.key === "enrollment"
-                                      ? "ENROLLMENT"
-                                      : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
-                                  );
-                                  setPaymentOpen(true);
-                                }}
-                              >
-                                {t("detail.markPaid")}
-                              </Button>
-                            ) : null}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </GroupedListItem>
       </GroupedList>
 
-      {currentYear ? (
+      {showPaymentActions && currentYear ? (
         <StudentFeePaymentDialog
           open={paymentOpen}
           onOpenChange={setPaymentOpen}

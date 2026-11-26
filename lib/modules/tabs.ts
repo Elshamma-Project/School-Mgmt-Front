@@ -1,7 +1,13 @@
 /** Onglets des hubs modules — navigation `?tab=` + sous-menus sidebar. */
 
-export const STUDENT_TABS = ["all", "active", "inactive", "enrollments"] as const;
+export const STUDENT_TABS = ["all", "active", "inactive"] as const;
 export type StudentTab = (typeof STUDENT_TABS)[number];
+
+/** Espace scolarité / solvabilité (hors onglets liste élèves). */
+export function studentsSolvencyPath(workspaceHome: `/${string}`): `/${string}` {
+  const base = workspaceHome.replace(/\/$/, "") as `/${string}`;
+  return `${base}/students/solvency` as `/${string}`;
+}
 
 export const REPORTING_TABS = ["templates", "bulletins", "reviews"] as const;
 export type ReportingTab = (typeof REPORTING_TABS)[number];
@@ -36,6 +42,8 @@ function parseTab<T extends string>(
 }
 
 export function parseStudentTab(value: string | null | undefined): StudentTab {
+  // Anciens onglets retirés → liste complète.
+  if (value === "enrollments" || value === "solvency") return "all";
   return parseTab(value, STUDENT_TABS, "all");
 }
 

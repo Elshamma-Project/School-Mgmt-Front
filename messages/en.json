@@ -1167,19 +1167,55 @@
       "total": "Total",
       "active": "Active",
       "inactive": "Inactive",
-      "enrollments": "Enrollments"
+      "enrollments": "Enrollments",
+      "insolvent": "Insolvent",
+      "feeEnrollmentUnpaid": "Unpaid enrollment",
+      "feeInstallment1Unpaid": "Unpaid 1st installment",
+      "feeInstallment2Unpaid": "Unpaid 2nd installment",
+      "feeInstallment3Unpaid": "Unpaid 3rd installment"
     },
     "tabs": {
       "all": "All",
       "active": "Active",
       "inactive": "Inactive",
-      "enrollments": "Enrollments"
+      "solvency": "Solvency"
     },
     "search": {
       "all": "Name, ID, email…",
       "active": "Name, ID…",
-      "inactive": "Name, ID…",
-      "enrollments": "Student, class, status…"
+      "inactive": "Name, ID…"
+    },
+    "solvencyWorkspace": {
+      "pageHint": "Tuition workspace for the director and accounting staff.",
+      "yearLockedHint": "Locked year: viewing is available; payments follow server rights.",
+      "loadError": "Unable to load solvency data.",
+      "accountError": "Unable to load this student’s fee account.",
+      "forbiddenTitle": "Access restricted",
+      "forbiddenDescription": "This page is limited to the director and administrators with the accounting privilege.",
+      "backToStudents": "Back to students",
+      "searchLabel": "Search a student",
+      "searchPlaceholder": "Name, student ID or email…",
+      "clearSearch": "Clear search",
+      "searchEmpty": "No matching student.",
+      "backToOverview": "Overview",
+      "noScheduleTitle": "No applicable fee schedule",
+      "detailDue": "Due amounts & balances",
+      "detailPayments": "Recorded payments",
+      "noPayments": "No payments recorded for this year.",
+      "paidOfDue": "Paid {paid} / due {due}",
+      "dueOnPaid": "Due {date} · paid {paid} / due {due}",
+      "chartStatusTitle": "Solvency breakdown",
+      "chartStatusHint": "Active students by derived status for the current year.",
+      "chartTotal": "Active",
+      "chartUnpaidTitle": "Unpaid by installment",
+      "chartUnpaidHint": "Students with a due installment still unsettled.",
+      "insolventCount": "{count, plural, one {# insolvent student} other {# insolvent students}}",
+      "bars": {
+        "enrollment": "Enrollment",
+        "installment1": "1st installment",
+        "installment2": "2nd installment",
+        "installment3": "3rd installment"
+      }
     },
     "columns": {
       "name": "Name",
@@ -1223,6 +1259,7 @@
       "sexFemale": "Female",
       "sexUnknown": "Not set",
       "age": "Age",
+      "solvency": "Solvency",
       "pageSize": "Per page",
       "pageSizeOption": "{size}",
       "ageBands": {
@@ -1265,9 +1302,18 @@
       "photoPresent": "Photo available",
       "photoMissing": "No school photo",
       "photoHint": "Used on report cards and the student ID card.",
+      "photoAdd": "Add a school photo",
+      "photoChange": "Change school photo",
+      "photoSaved": "School photo saved",
+      "photoBadType": "Accepted formats: JPEG, PNG or WebP",
+      "photoTooLarge": "Image too large (max 512 KB)",
+      "photoActionAdd": "Add photo",
+      "photoActionChange": "Change photo",
       "guardiansSection": "Parents / guardians",
       "guardiansEmpty": "No guardian linked to this record.",
       "primaryGuardian": "Primary",
+      "guardianLogin": "Account: {username}",
+      "guardianNoLogin": "No login account",
       "relationship": {
         "FATHER": "Father",
         "MOTHER": "Mother",
@@ -1291,11 +1337,14 @@
       "averagesHint": "Based on generated annual report cards.",
       "averagesEmpty": "No annual report cards available to chart progress.",
       "averagesAria": "Annual average evolution",
-      "gradesSection": "Grades by year",
-      "gradesYearPicker": "Academic year for grades",
-      "gradesEmpty": "No sequence marks for this year.",
-      "subject": "Subject",
-      "unknownSubject": "Subject",
+      "bulletinsSection": "Report cards",
+      "bulletinsHint": "Detailed marks are on each report card. Filter by year to review the full path.",
+      "bulletinsYearPicker": "School year for report cards",
+      "bulletinsAllYears": "All",
+      "bulletinsEmpty": "No report card generated for this year.",
+      "bulletinOpen": "Open PDF",
+      "bulletinOpening": "Opening…",
+      "bulletinPdfError": "Could not open the report card PDF.",
       "bulletinAnnual": "Annual",
       "bulletinPeriod": "{type} {n}",
       "feesSection": "Fees & solvency",
@@ -1354,10 +1403,6 @@
       "inactive": {
         "title": "No inactive students",
         "description": "Deactivated records appear here."
-      },
-      "enrollments": {
-        "title": "No enrollments",
-        "description": "Current-year enrollments will appear here."
       }
     }
   },
