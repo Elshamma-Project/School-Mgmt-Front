@@ -16,6 +16,11 @@ type ConfirmDialogProps = {
   tone?: "default" | "destructive";
   /** Pastille d’icône ; défaut = `tone`. */
   iconTone?: "default" | "destructive";
+  /**
+   * Couleur du bouton Annuler.
+   * `danger` (défaut) = rouge ; `blue` = bleu (ex. dialogue de déconnexion).
+   */
+  cancelTone?: "danger" | "blue";
   /** Disposition des boutons ; défaut auto (voir Dialog). */
   actionsLayout?: "auto" | "row" | "stack";
   icon?: ReactNode;
@@ -32,13 +37,14 @@ export function ConfirmDialog({
   onConfirm,
   tone = "destructive",
   iconTone,
+  cancelTone = "danger",
   actionsLayout,
   icon,
 }: ConfirmDialogProps) {
   const actions: DialogAction[] = [
     {
       label: cancelLabel,
-      variant: "cancel",
+      variant: cancelTone === "blue" ? "cancelSafe" : "cancel",
       onClick: () => undefined,
       autoFocus: true,
     },

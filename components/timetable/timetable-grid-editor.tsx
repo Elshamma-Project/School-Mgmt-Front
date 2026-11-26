@@ -210,10 +210,10 @@ export function TimetableGridEditor({ grid, canEdit, schoolId, onSaved }: Props)
       </div>
 
       <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55">
-        <table className="w-full min-w-[720px] border-collapse text-left">
+        <table className="w-full min-w-[860px] border-collapse text-left">
           <thead>
             <tr className="border-b border-[var(--ios-separator)] bg-[color-mix(in_srgb,var(--ios-fill)_42%,var(--ios-card))]">
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+              <th className="min-w-[11.5rem] px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
                 {t("gridEditor.kind")}
               </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
@@ -237,8 +237,9 @@ export function TimetableGridEditor({ grid, canEdit, schoolId, onSaved }: Props)
           <tbody>
             {periods.map((row) => (
               <tr key={row.key} className="border-b border-[var(--ios-separator)]/45 last:border-b-0">
-                <td className="px-2 py-2">
+                <td className="min-w-[11.5rem] px-2 py-2">
                   <Select
+                    className="min-w-[11rem]"
                     value={row.kind}
                     disabled={!canEdit}
                     onChange={(e) => updateRow(row.key, { kind: e.target.value as PeriodKind })}

@@ -50,6 +50,8 @@ export function UserAvatar({ className, iconClassName, size = "md" }: UserAvatar
       setUrl(null);
       return;
     }
+    // Évite d’afficher la photo du compte précédent le temps du fetch.
+    setUrl(peekAvatarUrl(userId));
     let cancelled = false;
     void ensureAvatarUrl({
       userId,
@@ -57,9 +59,9 @@ export function UserAvatar({ className, iconClassName, size = "md" }: UserAvatar
       isMock,
     }).then((next) => {
       if (cancelled) return;
-      setUrl(next);
       const current = useAuthStore.getState().user;
       if (!current || current.id !== userId) return;
+      setUrl(next);
       // Aligne le drapeau local avec la réalité serveur (sidebar / profil).
       if (next && !current.hasAvatar) {
         useAuthStore.getState().updateUser({ hasAvatar: true });
@@ -70,7 +72,7 @@ export function UserAvatar({ className, iconClassName, size = "md" }: UserAvatar
     return () => {
       cancelled = true;
     };
-  }, [isMock, userId]);
+  }, [isMock, userId, user?.hasAvatar]);
 
   return (
     <span

@@ -1,6 +1,7 @@
 /**
  * Cache mémoire de l’ObjectURL avatar (sidebar + profil partagent la même image).
  * Une seule requête réseau ; révoque l’URL précédente au remplacement.
+ * Toujours clé par userId — un changement de compte ne doit jamais réutiliser l’image.
  */
 
 import { fetchAvatarBlob } from "@/lib/api/auth";
@@ -39,8 +40,8 @@ export function publishAvatarUrl(userId: string, url: string | null) {
   notify();
 }
 
-export function clearAvatarCache(userId?: string) {
-  if (userId && entry && entry.userId !== userId) return;
+/** Vide le cache mémoire (déconnexion / changement de compte). */
+export function clearAvatarCache(_userId?: string) {
   if (entry?.url?.startsWith("blob:")) {
     URL.revokeObjectURL(entry.url);
   }
@@ -66,6 +67,11 @@ export async function ensureAvatarUrl(options: {
   // Cache déjà résolu pour cet utilisateur (y compris « pas d’avatar »).
   if (entry?.userId === userId) return entry.url;
 
+  // Entrée d’un autre compte : ne jamais la renvoyer.
+  if (entry && entry.userId !== userId) {
+    clearAvatarCache();
+  }
+
   if (isMock) {
     const local = readAvatarDataUrl(userId);
     publishAvatarUrl(userId, local);
@@ -74,19 +80,27 @@ export async function ensureAvatarUrl(options: {
 
   if (inflight && inflightUserId === userId) return inflight;
 
+  // Annule conceptuellement l’inflight d’un autre user (le résultat sera ignoré via userId).
   inflightUserId = userId;
+  const requestedUserId = userId;
   inflight = (async () => {
     const blob = await fetchAvatarBlob();
+    // Un autre compte a pris le relais pendant l’attente : ne pas publier.
+    if (inflightUserId !== requestedUserId) {
+      return null;
+    }
     if (!blob || blob.size === 0) {
-      publishAvatarUrl(userId, null);
+      publishAvatarUrl(requestedUserId, null);
       return null;
     }
     const url = URL.createObjectURL(blob);
-    publishAvatarUrl(userId, url);
+    publishAvatarUrl(requestedUserId, url);
     return url;
   })().finally(() => {
-    inflight = null;
-    inflightUserId = null;
+    if (inflightUserId === requestedUserId) {
+      inflight = null;
+      inflightUserId = null;
+    }
   });
 
   return inflight;

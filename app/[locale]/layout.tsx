@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
+import { DocumentLang } from "@/components/providers/document-lang";
 import { StoreHydration } from "@/components/providers/store-hydration";
 import { AppToaster } from "@/components/ui/toaster";
+import { BEE_SM_BRAND } from "@/lib/brand/assets";
 import { routing } from "@/i18n/routing";
 
 type LocaleLayoutProps = {
@@ -14,6 +16,7 @@ type LocaleLayoutProps = {
 /**
  * Pas de `cookies()` ici : évite de forcer toute la route en dynamique
  * (accélère le premier paint). Le thème est appliqué côté client (theme-store).
+ * `<html>` / `<body>` sont dans `app/layout.tsx` (exigence Next.js 16).
  */
 export const instant = false;
 
@@ -22,11 +25,56 @@ export function generateStaticParams() {
 }
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000",
+  ),
   title: {
-    default: "Bee SM — El Shammah",
+    default: "Bee SM — School Management System",
     template: "%s · Bee SM",
   },
-  description: "School Management System — El Shammah (Cameroon)",
+  description:
+    "Bee SM — School Management System. Notes, bulletins, emplois du temps et administration scolaire.",
+  applicationName: "Bee SM",
+  authors: [{ name: BEE_SM_BRAND.kobeName, url: BEE_SM_BRAND.kobeUrl }],
+  creator: BEE_SM_BRAND.kobeName,
+  publisher: BEE_SM_BRAND.kobeName,
+  keywords: [
+    BEE_SM_BRAND.name,
+    BEE_SM_BRAND.product,
+    "gestion scolaire",
+    "bulletins",
+    BEE_SM_BRAND.kobeName,
+  ],
+  icons: {
+    icon: [
+      { url: BEE_SM_BRAND.faviconPath, sizes: "32x32", type: "image/png" },
+      { url: BEE_SM_BRAND.logoPath, type: "image/webp" },
+    ],
+    shortcut: [BEE_SM_BRAND.faviconPath],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: BEE_SM_BRAND.name,
+    title: `${BEE_SM_BRAND.name} — ${BEE_SM_BRAND.product}`,
+    description:
+      "Bee SM — School Management System. Grades, report cards, timetables and school administration.",
+    images: [
+      {
+        url: BEE_SM_BRAND.ogPath,
+        width: 512,
+        height: 512,
+        alt: BEE_SM_BRAND.name,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: `${BEE_SM_BRAND.name} — ${BEE_SM_BRAND.product}`,
+    description:
+      "Bee SM — School Management System. Grades, report cards, timetables and school administration.",
+    images: [BEE_SM_BRAND.ogPath],
+  },
 };
 
 export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
@@ -40,15 +88,11 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className="h-full antialiased" suppressHydrationWarning>
-      {/* suppressHydrationWarning : extensions / outil Cursor injectent parfois style (ex. cursor:none) sur body */}
-      <body className="min-h-full font-sans" suppressHydrationWarning>
-        <NextIntlClientProvider messages={messages}>
-          <StoreHydration />
-          {children}
-          <AppToaster />
-        </NextIntlClientProvider>
-      </body>
-    </html>
+    <NextIntlClientProvider messages={messages}>
+      <DocumentLang locale={locale} />
+      <StoreHydration />
+      {children}
+      <AppToaster />
+    </NextIntlClientProvider>
   );
 }

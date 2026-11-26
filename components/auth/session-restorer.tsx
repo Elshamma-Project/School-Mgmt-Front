@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LOGOUT_QUERY } from "@/lib/auth/constants";
-import { consumeLoggedOutFlag } from "@/lib/auth/logout-client";
+import {
+  consumeLoggedOutFlag,
+  markLogoutHandled,
+  wasLogoutHandled,
+} from "@/lib/auth/logout-client";
 import { clearReturnPath, resolvePostLoginDestination } from "@/lib/auth/navigation";
 import { clearLocalAuthState } from "@/lib/auth/session-cache";
 import { useRouter } from "@/i18n/navigation";
@@ -14,6 +18,10 @@ import { primaryRole } from "@/types/auth";
  * Sur /login : restaure la session après montage (pas au 1er rendu SSR).
  * Ignore la restauration juste après une déconnexion volontaire.
  * Rejoue l’URL deep-link mémorisée si le rôle y a accès.
+ *
+ * Important : la purge post-logout ne s’exécute qu’une fois. `history.replaceState`
+ * ne met pas à jour `useSearchParams`, donc sans ce garde-fou une nouvelle
+ * connexion (setSession) relançait l’effet et effaçait les jetons du nouvel utilisateur.
  */
 export function SessionRestorer() {
   const router = useRouter();
@@ -47,17 +55,24 @@ export function SessionRestorer() {
   useEffect(() => {
     if (!ready) return;
 
-    const justLoggedOut =
-      searchParams.get(LOGOUT_QUERY) === "1" || consumeLoggedOutFlag();
+    const hasLogoutQuery = searchParams.get(LOGOUT_QUERY) === "1";
+    const alreadyHandled = wasLogoutHandled();
 
-    if (justLoggedOut) {
+    // Purge au plus une fois par déconnexion (sessionStorage survit aux remounts).
+    if (!alreadyHandled && (hasLogoutQuery || consumeLoggedOutFlag())) {
+      markLogoutHandled();
       clearLocalAuthState();
       clearReturnPath();
-      // Nettoie ?loggedOut=1 sans repasser par le proxy.
-      if (searchParams.get(LOGOUT_QUERY) === "1" && typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        url.searchParams.delete(LOGOUT_QUERY);
-        window.history.replaceState(window.history.state, "", url.pathname + url.search);
+      // router.replace met à jour useSearchParams (contrairement à history.replaceState).
+      router.replace("/login");
+      return;
+    }
+
+    // Signal encore présent (query figée) mais purge déjà faite : ne pas re-wiper.
+    if (alreadyHandled && !accessToken) {
+      syncAuthCookie(false);
+      if (hasLogoutQuery) {
+        router.replace("/login");
       }
       return;
     }

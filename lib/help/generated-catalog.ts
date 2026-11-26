@@ -726,7 +726,7 @@ export const HELP_CATALOG: HelpArticle[] = [
           },
           {
             "fr": "Les fiches issues de l’EDT (sans compte) : sur la fiche, bouton **Créer l’accès** → saisir l’e-mail réel → compte activé (Q-60). L’e-mail de login ne se change plus ensuite.",
-            "en": ""
+            "en": "Staff from the timetable seed (no account yet): on the profile, **Create login access** → enter the real email → account activated (Q-60). The login email cannot be changed afterwards."
           }
         ]
       },
@@ -835,20 +835,81 @@ export const HELP_CATALOG: HelpArticle[] = [
         },
         "paragraphs": [
           {
-            "fr": "L’EDT s’appuie sur les classes, salles et ClassSubject de l’année courante.",
-            "en": "The timetable uses classes, rooms and ClassSubjects of the current year."
+            "fr": "L’EDT s’appuie sur les classes, salles et matières de classe (`ClassSubject`) de l’année courante. C’est une **semaine type** valable toute l’année (pas un calendrier semaine par semaine).",
+            "en": "The timetable uses classes, rooms and class subjects of the current year. It is a **typical week** for the whole year (not a week-by-week calendar)."
           }
         ]
       },
       {
         "heading": {
-          "fr": "Mise en page",
-          "en": "Layout"
+          "fr": "Qui voit quoi",
+          "en": "Who sees what"
+        },
+        "paragraphs": [],
+        "bullets": [
+          {
+            "fr": "**Administration / directeur** : édition, publication, conflits, demandes de créneau, PDF.",
+            "en": "**Administration / director**: edit, publish, conflicts, slot-change requests, PDF."
+          },
+          {
+            "fr": "**Surveillant général** : consultation (édition seulement si l’école l’a autorisée).",
+            "en": "**Supervisor (SG)**: read-only (edit only if the school enabled it)."
+          },
+          {
+            "fr": "**Enseignant** : ses cours + vue générale ; peut **demander une modification** sur ses cases publiées.",
+            "en": "**Teacher**: own lessons + general view; can **request a change** on published slots."
+          },
+          {
+            "fr": "**Parent / élève** : consultation de la classe concernée + vue générale + PDF.",
+            "en": "**Parent / student**: class view + general view + PDF."
+          }
+        ]
+      },
+      {
+        "heading": {
+          "fr": "Publication",
+          "en": "Publication"
         },
         "paragraphs": [
           {
-            "fr": "L’emploi du temps tient sur une page A4 paysage.",
-            "en": "The timetable fits on one A4 landscape page."
+            "fr": "Quand l’administration **publie** (ou republicie) l’emploi du temps, **tous** les comptes scolaires reçoivent une notification. Le bouton « Ouvrir » mène à la page EDT de votre espace.",
+            "en": "When administration **publishes** (or re-publishes) the timetable, **every** school account gets a notification. “Open” goes to the timetable page of your workspace."
+          }
+        ]
+      },
+      {
+        "heading": {
+          "fr": "Nouvelle classe après publication",
+          "en": "New class after publication"
+        },
+        "paragraphs": [
+          {
+            "fr": "Si une **nouvelle classe** est ajoutée alors que l’EDT est déjà publié et qu’elle n’a encore **aucun cours**, l’administration (et le directeur) reçoivent une alerte « EDT à mettre à jour ». Ils créent une révision, saisissent les créneaux, puis republient — et tout le monde est alors notifié.",
+            "en": "If a **new class** is added while the timetable is already published and it still has **no lessons**, administration (and the director) get a “Timetable update needed” alert. They revise, add slots, then publish again — and everyone is notified."
+          }
+        ]
+      },
+      {
+        "heading": {
+          "fr": "Grille et examens",
+          "en": "Grid and exams"
+        },
+        "paragraphs": [
+          {
+            "fr": "L’onglet **Grille** permet de modifier périodes, pauses et horaires. L’onglet **Examens** affiche les dates de composition des séquences (même données que Notes / Séquences) ; toute modification notifie tous les utilisateurs.",
+            "en": "The **Grid** tab edits periods, breaks and times. The **Exams** tab shows sequence exam dates (same data as Grades / Sequences); any change notifies all users."
+          }
+        ]
+      },
+      {
+        "heading": {
+          "fr": "Mise en page PDF",
+          "en": "PDF layout"
+        },
+        "paragraphs": [
+          {
+            "fr": "Une page **A4 paysage** par classe — jamais de deuxième page.",
+            "en": "One **A4 landscape** page per class — never a second page."
           }
         ]
       },
@@ -859,8 +920,8 @@ export const HELP_CATALOG: HelpArticle[] = [
         },
         "paragraphs": [
           {
-            "fr": "Sur une de vos cases : ouvrez le détail puis **Demander une modification**. La demande part en validation auprès de l’administration ou du directeur (BR-67).",
-            "en": "On one of your slots: open the detail, then **Request a change**. The request goes to administration or the director for approval (BR-67)."
+            "fr": "Sur une de vos cases publiées : ouvrez le détail puis **Demander une modification**. Indiquez un motif (au moins 15 caractères). L’administration ou le directeur valide ou refuse (BR-67).",
+            "en": "On one of your published slots: open the detail, then **Request a change**. Give a reason (at least 15 characters). Administration or the director approves or rejects (BR-67)."
           }
         ]
       },
@@ -871,8 +932,34 @@ export const HELP_CATALOG: HelpArticle[] = [
         },
         "paragraphs": [
           {
-            "fr": "Dans l’onglet **Conflits**, cliquez une ligne pour ouvrir la case dans l’éditeur. Pour un **TEACHER_OVERLAP** (séance multi-classes), utilisez **Lier en séance commune** ou **Lier automatiquement** en haut de liste. Les avertissements **HOURS_MISMATCH** mènent à la classe / matière concernée (volume EDT ≠ heures hebdomadaires).",
-            "en": "In the **Conflicts** tab, click a row to open the slot in the editor. For a **TEACHER_OVERLAP** (multi-class session), use **Link as joint session** or **Link automatically** at the top. **HOURS_MISMATCH** warnings open the related class / subject (scheduled periods ≠ weekly hours)."
+            "fr": "Dans l’onglet **Conflits**, cliquez une ligne pour ouvrir la case dans l’éditeur.",
+            "en": "In the **Conflicts** tab, click a row to open the slot in the editor."
+          }
+        ],
+        "bullets": [
+          {
+            "fr": "**TEACHER_OVERLAP** (même enseignant sur plusieurs classes) : **Lier en séance commune** ou **Lier automatiquement**.",
+            "en": "**TEACHER_OVERLAP** (same teacher across classes): **Link as joint session** or **Link automatically**."
+          },
+          {
+            "fr": "**CLASS_OVERLAP** / **ROOM_OVERLAP** : bloquants — à corriger avant publication.",
+            "en": "**CLASS_OVERLAP** / **ROOM_OVERLAP**: blocking — fix before publish."
+          },
+          {
+            "fr": "**HOURS_MISMATCH** : avertissement (volume EDT ≠ heures hebdomadaires de la matière).",
+            "en": "**HOURS_MISMATCH**: warning (scheduled periods ≠ weekly hours)."
+          }
+        ]
+      },
+      {
+        "heading": {
+          "fr": "Options LV2 et samedi",
+          "en": "LV2 options and Saturday"
+        },
+        "paragraphs": [
+          {
+            "fr": "Les options parallèles (ALL / ESP) partagent le même créneau avec des codes d’option distincts. Les cours du samedi utilisent des **heures libres** (hors grille lun–ven).",
+            "en": "Parallel options (ALL / ESP) share a slot with distinct option codes. Saturday lessons use **custom times** (outside the Mon–Fri grid)."
           }
         ]
       }

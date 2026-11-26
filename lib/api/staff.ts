@@ -15,7 +15,7 @@ export type StaffResponse = {
   firstName: string;
   fullName: string;
   civility: "MR" | "MME" | "MLLE" | "DR" | "PR" | null;
-  sex: "M" | "F" | null;
+  sex: "MALE" | "FEMALE" | null;
   dateOfBirth: string | null;
   contact: StaffContactDto;
   functions: string[];
@@ -29,6 +29,8 @@ export type StaffResponse = {
   hasLoginAccount?: boolean;
   /** Identifiant de connexion (e-mail) du compte lié. */
   loginUsername?: string | null;
+  /** True si le compte lié a une photo de profil UI. */
+  hasAvatar?: boolean;
   /**
    * Mot de passe temporaire — uniquement juste après création avec compte.
    * Jamais renvoyé ensuite.
@@ -76,6 +78,8 @@ export type UpdateStaffIdentityRequest = {
   lastName: string;
   firstName?: string;
   civility?: StaffResponse["civility"];
+  /** `MALE` / `FEMALE` — pour compléter la fiche si encore vide. */
+  sex?: StaffResponse["sex"];
   contact?: Partial<StaffContactDto>;
 };
 
@@ -152,6 +156,7 @@ export async function updateStaffIdentity(
       lastName: payload.lastName.trim(),
       firstName: (payload.firstName ?? "").trim(),
       civility: payload.civility ?? null,
+      sex: payload.sex ?? null,
       contact: {
         phones: payload.contact?.phones ?? [],
         email: payload.contact?.email?.trim() || null,
@@ -223,4 +228,30 @@ export async function reactivateStaff(id: string, schoolId?: string | null): Pro
     `/api/v1/staff/${encodeURIComponent(id)}/reactivate${query}`,
     { method: "POST" },
   );
+}
+
+/** Photo de profil du compte lié à la fiche Staff (404 → null). */
+export async function fetchStaffAvatarBlob(
+  id: string,
+  schoolId?: string | null,
+): Promise<Blob | null> {
+  const qs = schoolQuery(schoolId);
+  const query = qs ? `?${qs}` : "";
+  try {
+    return await apiRequest<Blob>(
+      `/api/v1/staff/${encodeURIComponent(id)}/avatar${query}`,
+      {
+        method: "GET",
+        responseType: "blob",
+        cache: "no-store",
+        clearSessionOnFailure: false,
+      },
+    );
+  } catch (error) {
+    const { ApiError } = await import("@/types/api");
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      return null;
+    }
+    return null;
+  }
 }

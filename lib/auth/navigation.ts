@@ -2,7 +2,11 @@
  * Navigation auth : URL de retour, redirection post-login, expiration de session dure.
  */
 
-import { LOGOUT_FLAG_KEY, LOGOUT_QUERY } from "@/lib/auth/constants";
+import {
+  LOGOUT_FLAG_KEY,
+  LOGOUT_HANDLED_KEY,
+  LOGOUT_QUERY,
+} from "@/lib/auth/constants";
 import { clearLocalAuthState } from "@/lib/auth/session-cache";
 import { canRoleAccessPath, getRoleHomePath } from "@/lib/auth/workspaces";
 import type { AppRole } from "@/types/auth";
@@ -99,6 +103,8 @@ export function forceSessionExpiredRedirect(): void {
     /* ignore */
   }
   try {
+    // Même contrat que markLoggedOut : autoriser une purge unique sur /login.
+    window.sessionStorage.removeItem(LOGOUT_HANDLED_KEY);
     window.sessionStorage.setItem(LOGOUT_FLAG_KEY, String(Date.now()));
   } catch {
     /* ignore */

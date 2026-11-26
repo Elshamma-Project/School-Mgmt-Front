@@ -15,12 +15,14 @@ import {
 import { useTranslations } from "next-intl";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { ProfileSecurityPanel } from "@/components/profile/profile-security-panel";
+import { StaffSexMark } from "@/components/staff/staff-sex-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetailRow } from "@/components/ui/detail-row";
 import { Field } from "@/components/ui/field";
 import { GroupedList, GroupedListItem } from "@/components/ui/grouped-list";
 import { IconInput } from "@/components/ui/icon-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { changePassword, fetchMe } from "@/lib/api/auth";
 import { getStaff, updateStaffIdentity, type StaffResponse } from "@/lib/api/staff";
 import { notify } from "@/lib/ui/notify";
@@ -46,7 +48,10 @@ type IdentityErrors = {
   lastName?: string;
   firstName?: string;
   phone?: string;
+  sex?: string;
 };
+
+type StaffSex = NonNullable<StaffResponse["sex"]>;
 
 /** Indicatif Cameroun — affiché fixe ; stocké avec le numéro à l’enregistrement. */
 const CM_DIAL = "+237";
@@ -95,6 +100,7 @@ export function ProfileView() {
   const [lastName, setLastName] = useState("");
   const [firstName, setFirstName] = useState("");
   const [phone, setPhone] = useState("");
+  const [sex, setSex] = useState<StaffSex | "">("");
   const [identityErrors, setIdentityErrors] = useState<IdentityErrors>({});
   const [savingIdentity, setSavingIdentity] = useState(false);
 
@@ -108,6 +114,7 @@ export function ProfileView() {
       setLastName(member.lastName);
       setFirstName(member.firstName);
       setPhone(toNationalPhone(member.contact.phones[0] ?? ""));
+      setSex(member.sex ?? "");
       updateUser({ displayName: member.fullName });
     },
     [updateUser],
@@ -173,8 +180,9 @@ export function ProfileView() {
     staff != null
       ? lastName.trim() !== staff.lastName ||
         firstName.trim() !== staff.firstName ||
-        toNationalPhone(phone) !== toNationalPhone(staff.contact.phones[0] ?? "")
-      : lastName.trim().length > 0 || firstName.trim().length > 0;
+        toNationalPhone(phone) !== toNationalPhone(staff.contact.phones[0] ?? "") ||
+        (sex || null) !== (staff.sex ?? null)
+      : lastName.trim().length > 0 || firstName.trim().length > 0 || sex !== "";
 
   function validatePassword(): PasswordErrors {
     const next: PasswordErrors = {};
@@ -215,8 +223,11 @@ export function ProfileView() {
     if (!last.ok) errors.lastName = validationMessage(tCommon, last);
     if (!first.ok) errors.firstName = validationMessage(tCommon, first);
     if (!tel.ok) errors.phone = validationMessage(tCommon, tel);
+    if (!staff?.sex && !sex) {
+      errors.sex = t("sexRequired");
+    }
     setIdentityErrors(errors);
-    if (!last.ok || !first.ok || !tel.ok) return;
+    if (!last.ok || !first.ok || !tel.ok || errors.sex) return;
 
     setSavingIdentity(true);
     try {
@@ -238,6 +249,7 @@ export function ProfileView() {
             lastName: last.value,
             firstName: first.value,
             civility: staff?.civility ?? null,
+            sex: sex || staff?.sex || null,
             contact: {
               phones,
               // E-mail = compte de connexion : on conserve celui de la fiche, jamais modifié ici.
@@ -473,6 +485,44 @@ export function ProfileView() {
                         invalid={Boolean(identityErrors.phone)}
                         disabled={savingIdentity || identityLoading}
                       />
+                    </Field>
+                  </GroupedListItem>
+
+                  <GroupedListItem className="block py-3">
+                    <Field
+                      id="profile-sex"
+                      label={t("sex")}
+                      error={identityErrors.sex}
+                      hint={staff?.sex ? undefined : t("sexHint")}
+                    >
+                      <div className="flex flex-wrap items-center gap-3">
+                        <SegmentedControl
+                          value={sex}
+                          onChange={(value) => {
+                            setSex(value as StaffSex);
+                            if (identityErrors.sex) {
+                              setIdentityErrors((prev) => ({ ...prev, sex: undefined }));
+                            }
+                          }}
+                          ariaLabel={t("sex")}
+                          className="w-full max-w-[280px]"
+                          options={[
+                            { value: "MALE", label: t("sexMale") },
+                            { value: "FEMALE", label: t("sexFemale") },
+                          ]}
+                        />
+                        <StaffSexMark
+                          sex={sex || null}
+                          label={
+                            sex === "MALE"
+                              ? t("sexMale")
+                              : sex === "FEMALE"
+                                ? t("sexFemale")
+                                : undefined
+                          }
+                          undefinedLabel={t("sexUndefined")}
+                        />
+                      </div>
                     </Field>
                   </GroupedListItem>
                 </GroupedList>

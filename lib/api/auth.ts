@@ -142,6 +142,8 @@ export async function fetchAvatarBlob(): Promise<Blob | null> {
     return await apiRequest<Blob>("/api/v1/auth/me/avatar", {
       method: "GET",
       responseType: "blob",
+      // Même URL pour tous les comptes : forcer un fetch frais (pas le cache HTTP du précédent).
+      cache: "no-store",
       // Photo optionnelle : un 401/refresh raté ne doit jamais déconnecter.
       clearSessionOnFailure: false,
     });

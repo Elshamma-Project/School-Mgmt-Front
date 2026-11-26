@@ -42,6 +42,8 @@
     "themeToDark": "Switch to dark mode",
     "themeToLight": "Switch to light mode",
     "copyright": "© {year} {school}. {app} — All rights reserved.",
+    "poweredBy": "Powered by",
+    "allRightsReserved": "All rights reserved.",
     "validation": {
       "required": "This field is required.",
       "tooLong": "Maximum {max} characters.",
@@ -64,6 +66,11 @@
   "auth": {
     "loginTitle": "Sign in",
     "loginSubtitle": "Enter the workspace tailored to your role.",
+    "productPitchTitle": "School management, simply.",
+    "productPitchBody": "Bee SM brings grades, report cards, timetables and administration together in a bilingual workspace built for schools.",
+    "productPitchPoint1": "A workspace for every role — leadership, teachers, families.",
+    "productPitchPoint2": "Report cards and academic follow-up ready for daily use.",
+    "productPitchPoint3": "Clear, secure interface available in French and English.",
     "username": "Username",
     "email": "Email",
     "invalidEmail": "Invalid email address.",
@@ -552,11 +559,23 @@
     "columns": {
       "name": "Name",
       "number": "Staff no.",
+      "sex": "Sex",
       "lastLogin": "Last sign-in",
       "functions": "Functions",
       "status": "Status",
       "actions": "Actions"
     },
+    "sex": {
+      "MALE": "Male",
+      "FEMALE": "Female"
+    },
+    "sexShort": {
+      "MALE": "M",
+      "FEMALE": "F"
+    },
+    "sexHint": "Choose Male or Female to complete the record.",
+    "sexRequired": "Please set the sex (Male or Female).",
+    "sexUndefined": "Not set",
     "tabs": {
       "all": "All",
       "teachers": "Teachers",
@@ -912,6 +931,12 @@
     "lastName": "Last name",
     "firstName": "First name",
     "phone": "Phone",
+    "sex": "Sex",
+    "sexMale": "Male",
+    "sexFemale": "Female",
+    "sexHint": "Choose Male or Female to complete your record.",
+    "sexRequired": "Please indicate your sex (Male or Female).",
+    "sexUndefined": "Not set",
     "saveIdentity": "Save identity",
     "changeAvatar": "Change photo",
     "removeAvatar": "Remove photo",

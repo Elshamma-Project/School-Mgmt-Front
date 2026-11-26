@@ -42,6 +42,8 @@
     "themeToDark": "Passer en mode sombre",
     "themeToLight": "Passer en mode clair",
     "copyright": "© {year} {school}. {app} — Tous droits réservés.",
+    "poweredBy": "Powered by",
+    "allRightsReserved": "Tous droits réservés.",
     "validation": {
       "required": "Ce champ est obligatoire.",
       "tooLong": "Maximum {max} caractères.",
@@ -64,6 +66,11 @@
   "auth": {
     "loginTitle": "Connexion",
     "loginSubtitle": "Accédez à l’espace adapté à votre rôle.",
+    "productPitchTitle": "La gestion scolaire, simplement.",
+    "productPitchBody": "Bee SM centralise notes, bulletins, emplois du temps et administration dans un espace bilingue pensé pour les établissements.",
+    "productPitchPoint1": "Espace adapté à chaque rôle — direction, enseignants, familles.",
+    "productPitchPoint2": "Bulletins et suivis académiques prêts pour le quotidien.",
+    "productPitchPoint3": "Interface claire, sécurisée, disponible en français et en anglais.",
     "username": "Identifiant",
     "email": "E-mail",
     "invalidEmail": "Adresse e-mail invalide.",
@@ -552,11 +559,23 @@
     "columns": {
       "name": "Nom",
       "number": "Matricule",
+      "sex": "Sexe",
       "lastLogin": "Dernière connexion",
       "functions": "Fonctions",
       "status": "Statut",
       "actions": "Actions"
     },
+    "sex": {
+      "MALE": "Masculin",
+      "FEMALE": "Féminin"
+    },
+    "sexShort": {
+      "MALE": "M",
+      "FEMALE": "F"
+    },
+    "sexHint": "Choisissez Masculin ou Féminin pour compléter la fiche.",
+    "sexRequired": "Indiquez le sexe (Masculin ou Féminin).",
+    "sexUndefined": "Non défini",
     "tabs": {
       "all": "Tous",
       "teachers": "Enseignants",
@@ -912,6 +931,12 @@
     "lastName": "Nom",
     "firstName": "Prénom",
     "phone": "Téléphone",
+    "sex": "Sexe",
+    "sexMale": "Masculin",
+    "sexFemale": "Féminin",
+    "sexHint": "Choisissez Masculin ou Féminin pour compléter votre fiche.",
+    "sexRequired": "Indiquez votre sexe (Masculin ou Féminin).",
+    "sexUndefined": "Non défini",
     "saveIdentity": "Enregistrer l’identité",
     "changeAvatar": "Changer la photo",
     "removeAvatar": "Supprimer la photo",

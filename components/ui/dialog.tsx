@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils/cn";
 export type DialogAction = {
   label: string;
   onClick: () => void;
-  variant?: "default" | "destructive" | "cancel";
+  /** `cancel` = rouge ; `cancelSafe` = bleu (ex. Annuler sur déconnexion). */
+  variant?: "default" | "destructive" | "cancel" | "cancelSafe";
   autoFocus?: boolean;
 };
 
@@ -173,8 +174,8 @@ export function Dialog({
             <p
               id={descriptionId}
               className={cn(
-                "mt-1.5 text-[12px] leading-relaxed text-[var(--ios-secondary-label)]",
-                align === "center" && "mx-auto max-w-[36ch] sm:max-w-none",
+                "mt-2 text-[13px] leading-[1.45] text-[color-mix(in_srgb,var(--ios-label)_78%,transparent)] sm:text-[14px]",
+                align === "center" && "mx-auto max-w-[42ch] sm:max-w-none",
               )}
             >
               {description}
@@ -215,6 +216,8 @@ export function Dialog({
                 action.variant === "destructive" &&
                   "font-semibold text-[var(--ios-danger)]",
                 action.variant === "cancel" &&
+                  "font-normal text-[var(--ios-danger)]",
+                action.variant === "cancelSafe" &&
                   "font-normal text-[var(--ios-blue)]",
                 (!action.variant || action.variant === "default") &&
                   "font-semibold text-[var(--ios-blue)]",

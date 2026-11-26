@@ -20,6 +20,8 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { StaffMemberAvatar } from "@/components/staff/staff-member-avatar";
+import { StaffSexMark } from "@/components/staff/staff-sex-mark";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,39 +82,6 @@ function matchesQuery(member: StaffResponse, q: string): boolean {
     .join(" ")
     .toLowerCase();
   return haystack.includes(q.toLowerCase());
-}
-
-function staffInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
-}
-
-function StaffAvatar({
-  name,
-  active,
-  size = "md",
-}: {
-  name: string;
-  active: boolean;
-  size?: "sm" | "md";
-}) {
-  const dim = size === "sm" ? "size-9 text-[11px]" : "size-10 text-[12px]";
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-semibold tracking-[-0.02em]",
-        dim,
-        active
-          ? "bg-[var(--ios-info-soft)] text-[var(--ios-blue)] ring-1 ring-[color-mix(in_srgb,var(--ios-blue)_16%,transparent)]"
-          : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
-      )}
-      aria-hidden
-    >
-      {staffInitials(name)}
-    </span>
-  );
 }
 
 type StatTone = "blue" | "green" | "amber" | "slate";
@@ -606,7 +575,13 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
                     onClick={() => openDetail(member)}
                     className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:shadow-[var(--focus-ring)]"
                   >
-                    <StaffAvatar name={member.fullName} active={member.active} />
+                    <StaffMemberAvatar
+                      staffId={member.id}
+                      name={member.fullName}
+                      active={member.active}
+                      hasAvatar={Boolean(member.hasAvatar)}
+                      schoolId={member.schoolId}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--ios-label)]">
@@ -627,8 +602,13 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
                       <p className="mt-0.5 truncate text-[11px] text-[var(--ios-secondary-label)]">
                         {member.contact.email || t("noContact")}
                       </p>
-                      <p className="mt-1 truncate font-mono text-[10px] whitespace-nowrap text-[var(--ios-secondary-label)]">
-                        {member.staffNumber || "—"}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[var(--ios-secondary-label)]">
+                        <span className="truncate whitespace-nowrap">{member.staffNumber || "—"}</span>
+                        <StaffSexMark
+                          sex={member.sex}
+                          label={member.sex ? t(`sexShort.${member.sex}`) : undefined}
+                          undefinedLabel={t("sexUndefined")}
+                        />
                       </p>
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {member.functions.map((fn) => (
@@ -647,7 +627,7 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
 
           <div className="hidden overflow-hidden rounded-[var(--radius-xl)] border border-[var(--ios-separator)]/50 bg-[var(--ios-card)] shadow-[var(--ios-shadow)] md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-left">
+              <table className="w-full min-w-[880px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[var(--ios-separator)] bg-[color-mix(in_srgb,var(--ios-fill)_42%,var(--ios-card))]">
                     <th className="px-5 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
@@ -655,6 +635,9 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
                     </th>
                     <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
                       {t("columns.number")}
+                    </th>
+                    <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                      {t("columns.sex")}
                     </th>
                     <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
                       {t("columns.lastLogin")}
@@ -693,7 +676,14 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex min-w-[220px] items-center gap-3">
-                          <StaffAvatar name={member.fullName} active={member.active} size="sm" />
+                          <StaffMemberAvatar
+                            staffId={member.id}
+                            name={member.fullName}
+                            active={member.active}
+                            hasAvatar={Boolean(member.hasAvatar)}
+                            schoolId={member.schoolId}
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--ios-label)] group-hover:text-[var(--ios-blue)]">
                               {member.fullName}
@@ -708,6 +698,13 @@ export function StaffListView(_props: { descriptionKey?: "adminStaff" | "directo
                         <span className="inline-flex whitespace-nowrap rounded-[var(--radius-sm)] border border-[var(--ios-separator)]/70 bg-[var(--ios-card)] px-2 py-1 font-mono text-[11px] text-[var(--ios-secondary-label)]">
                           {member.staffNumber || "—"}
                         </span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <StaffSexMark
+                          sex={member.sex}
+                          label={member.sex ? t(`sexShort.${member.sex}`) : undefined}
+                          undefinedLabel={t("sexUndefined")}
+                        />
                       </td>
                       <td className="px-3 py-3.5">
                         <span

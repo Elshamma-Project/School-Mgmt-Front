@@ -19,6 +19,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { StaffMemberAvatar } from "@/components/staff/staff-member-avatar";
+import { StaffSexMark } from "@/components/staff/staff-sex-mark";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { GroupedList, GroupedListItem } from "@/components/ui/grouped-list";
 import { IconInput } from "@/components/ui/icon-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   listTeacherAssignments,
@@ -66,19 +69,15 @@ type EditFieldErrors = {
   email?: string;
   phone?: string;
   staffNumber?: string;
+  sex?: string;
 };
+
+type StaffSex = NonNullable<StaffResponse["sex"]>;
 
 type StaffDetailViewProps = {
   type: StaffTypeSlug;
   id: string;
 };
-
-function initialsOf(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
-}
 
 export function StaffDetailView({ type, id }: StaffDetailViewProps) {
   const t = useTranslations("staff");
@@ -106,6 +105,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editStaffNumber, setEditStaffNumber] = useState("");
+  const [editSex, setEditSex] = useState<StaffSex | "">("");
   const [editError, setEditError] = useState<string | null>(null);
   const [editFieldErrors, setEditFieldErrors] = useState<EditFieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -135,6 +135,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
     setEditEmail(data.contact.email ?? "");
     setEditPhone(data.contact.phones[0] ?? "");
     setEditStaffNumber(data.staffNumber ?? "");
+    setEditSex(data.sex ?? "");
     setEditError(null);
     setEditFieldErrors({});
     setEditing(true);
@@ -279,9 +280,10 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
     if (!mail.ok) nextErrors.email = validationMessage(tCommon, mail);
     if (!tel.ok) nextErrors.phone = validationMessage(tCommon, tel);
     if (!number.ok) nextErrors.staffNumber = validationMessage(tCommon, number);
+    if (!editSex) nextErrors.sex = t("sexRequired");
     setEditFieldErrors(nextErrors);
     setEditError(null);
-    if (!last.ok || !first.ok || !mail.ok || !tel.ok || !number.ok) return;
+    if (!last.ok || !first.ok || !mail.ok || !tel.ok || !number.ok || !editSex) return;
 
     setSaving(true);
     try {
@@ -292,7 +294,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
           firstName: first.value,
           staffNumber: number.value || null,
           civility: member.civility,
-          sex: member.sex,
+          sex: editSex,
           contact: {
             email: mail.value || null,
             phones: tel.value ? [tel.value] : [],
@@ -371,7 +373,6 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
 
   const canManage = member.canManage !== false;
   const lastLogin = formatInstant(member.lastLoginAt, locale) ?? t("neverLoggedIn");
-  const initials = initialsOf(member.fullName);
   const email = member.contact.email?.trim() || null;
   const phone = member.contact.phones[0]?.trim() || null;
 
@@ -379,26 +380,36 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
     <div className="space-y-6 slide-up">
       {/* En-tête style profil */}
       <section className="mx-auto flex w-full max-w-[560px] flex-col items-center text-center">
-        <div
+        <StaffMemberAvatar
+          staffId={member.id}
+          name={member.fullName}
+          active={member.active}
+          hasAvatar={Boolean(member.hasAvatar)}
+          schoolId={member.schoolId}
+          size="lg"
           className={
             member.active
-              ? "flex size-20 items-center justify-center rounded-full bg-[var(--ios-info-soft)] text-[22px] font-semibold tracking-[-0.02em] text-[var(--ios-blue)] ring-1 ring-[color-mix(in_srgb,var(--ios-blue)_18%,transparent)]"
-              : "flex size-20 items-center justify-center rounded-full bg-[var(--ios-fill)] text-[22px] font-semibold tracking-[-0.02em] text-[var(--ios-secondary-label)]"
+              ? "ring-[color-mix(in_srgb,var(--ios-blue)_18%,transparent)]"
+              : undefined
           }
-          aria-hidden
-        >
-          {initials}
-        </div>
+        />
         <div className="mt-4 w-full overflow-hidden rounded-[var(--radius-md)] bg-[var(--ios-card)] shadow-[var(--ios-shadow)]">
           <div className="px-5 pb-3 pt-5">
             <h2 className="text-[var(--text-title2)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
               {member.fullName}
             </h2>
-            <p className="mt-1.5 truncate text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-              {member.staffNumber
-                ? `${t("columns.number")} · ${member.staffNumber}`
-                : t("noStaffNumber")}
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <p className="truncate text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
+                {member.staffNumber
+                  ? `${t("columns.number")} · ${member.staffNumber}`
+                  : t("noStaffNumber")}
+              </p>
+              <StaffSexMark
+                sex={member.sex}
+                label={member.sex ? t(`sexShort.${member.sex}`) : undefined}
+                undefinedLabel={t("sexUndefined")}
+              />
+            </div>
           </div>
           <div className="mx-5 border-t border-[var(--ios-separator)]" />
           <div className="flex flex-wrap items-center justify-center gap-2 px-5 py-3.5">
@@ -564,6 +575,33 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
                 disabled={saving}
               />
             </Field>
+            <Field
+              id="staff-edit-sex"
+              label={t("columns.sex")}
+              error={editFieldErrors.sex}
+              hint={editSex ? undefined : t("sexHint")}
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <SegmentedControl
+                  value={editSex}
+                  onChange={(value) => {
+                    setEditSex(value as StaffSex);
+                    setEditFieldErrors((prev) => ({ ...prev, sex: undefined }));
+                  }}
+                  ariaLabel={t("columns.sex")}
+                  className="w-full max-w-[280px]"
+                  options={[
+                    { value: "MALE", label: t("sex.MALE") },
+                    { value: "FEMALE", label: t("sex.FEMALE") },
+                  ]}
+                />
+                <StaffSexMark
+                  sex={editSex || null}
+                  label={editSex ? t(`sexShort.${editSex}`) : undefined}
+                  undefinedLabel={t("sexUndefined")}
+                />
+              </div>
+            </Field>
           </div>
 
           {editError ? (
@@ -587,8 +625,8 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
           </div>
         </form>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <GroupedList header={t("detailContactSection")}>
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+          <GroupedList className="h-full min-h-0" header={t("detailContactSection")}>
             <GroupedListItem>
               <DetailRow
                 label={t("email")}
@@ -621,7 +659,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
             </GroupedListItem>
           </GroupedList>
 
-          <div className="flex w-full flex-col gap-6">
+          <div className="flex h-full w-full flex-col gap-6">
             <GroupedList header={t("columns.functions")}>
               {member.functions.map((fn) => (
                 <GroupedListItem key={fn}>
@@ -739,6 +777,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
         description={t("loginAccessDescription", { name: member.fullName })}
         icon={<KeyRound className="size-5 stroke-[1.75]" aria-hidden />}
         size="md"
+        align="start"
         actions={[
           {
             label: tCommon("cancel"),
@@ -777,7 +816,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
             placeholder="prenom.nom@exemple.cm"
           />
         </Field>
-        <p className="mt-2 text-[12px] leading-relaxed text-[var(--ios-secondary-label)]">
+        <p className="mt-3 text-[13px] leading-[1.45] text-[color-mix(in_srgb,var(--ios-label)_72%,transparent)] sm:text-[14px]">
           {t("loginAccessHint")}
         </p>
       </Dialog>

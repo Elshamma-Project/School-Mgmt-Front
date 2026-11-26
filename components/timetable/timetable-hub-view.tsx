@@ -581,6 +581,18 @@ export function TimetableHubView() {
     return parts.filter(Boolean).join(" → ");
   };
 
+  const stats = [
+    ["overview", CalendarDays, "blue", timetables.length],
+    ["editor", Grid3x3, "slate", entries.length],
+    ["grid", RefreshCw, "slate", grids.length],
+    ["exams", CalendarDays, "amber", 0],
+    ["conflicts", AlertTriangle, "amber", conflicts?.blocking.length ?? 0],
+    ["changes", FilePenLine, "amber", 0],
+    ["rooms", DoorOpen, "green", rooms.filter((r) => r.active).length],
+  ] as const;
+  // > 5 cartes : 2 lignes sur grand écran (ex. 4+3) plutôt qu’une seule rangée.
+  const statsTwoRows = stats.length > 5;
+
   return (
     <div className="space-y-5 slide-up">
       <HubYearBanner
@@ -599,18 +611,15 @@ export function TimetableHubView() {
         emptyLabel={t("yearEmpty")}
       />
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7 sm:gap-3">
-        {(
-          [
-            ["overview", CalendarDays, "blue", timetables.length],
-            ["editor", Grid3x3, "slate", entries.length],
-            ["grid", RefreshCw, "slate", grids.length],
-            ["exams", CalendarDays, "amber", 0],
-            ["conflicts", AlertTriangle, "amber", conflicts?.blocking.length ?? 0],
-            ["changes", FilePenLine, "amber", 0],
-            ["rooms", DoorOpen, "green", rooms.filter((r) => r.active).length],
-          ] as const
-        ).map(([key, Icon, tone, value]) => (
+      <div
+        className={cn(
+          "grid gap-2.5 sm:gap-3",
+          statsTwoRows
+            ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
+            : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+        )}
+      >
+        {stats.map(([key, Icon, tone, value]) => (
           <StatCard
             key={key}
             label={t(`stats.${key}`)}

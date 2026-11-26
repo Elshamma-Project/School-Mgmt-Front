@@ -3,14 +3,17 @@
 import { useEffect } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BrandMark } from "@/components/layout/brand-mark";
+import { cn } from "@/lib/utils/cn";
 import { useSchoolBrandStore } from "@/stores/school-brand-store";
 
 type LoginBrandProps = {
   schoolId: string;
+  /** Dans AuthShell : pas de marge bas / largeur forcée. */
+  embedded?: boolean;
 };
 
-/** Logo + nom établissement sur l’écran de connexion (API publique). */
-export function LoginBrand({ schoolId }: LoginBrandProps) {
+/** Logo Bee SM + nom établissement (API publique) sur les écrans auth. */
+export function LoginBrand({ schoolId, embedded = false }: LoginBrandProps) {
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const hydratePublic = useSchoolBrandStore((s) => s.hydratePublic);
@@ -24,8 +27,20 @@ export function LoginBrand({ schoolId }: LoginBrandProps) {
   const name = school ? displayName(locale) : tCommon("schoolName");
 
   return (
-    <div className="mb-8 flex w-full max-w-[380px] flex-col items-center text-center">
-      <BrandMark size="lg" alt={name || tCommon("schoolName")} className="mb-4" />
+    <div
+      className={cn(
+        "flex w-full flex-col",
+        embedded
+          ? "items-center text-center lg:items-start lg:text-left"
+          : "mb-8 max-w-[380px] items-center text-center",
+      )}
+    >
+      <BrandMark
+        variant="platform"
+        size="lg"
+        alt={tCommon("appName")}
+        className="mb-4"
+      />
       <p className="text-[var(--text-footnote)] font-semibold uppercase tracking-[0.12em] text-[var(--ios-secondary-label)]">
         {name || tCommon("schoolName")}
       </p>

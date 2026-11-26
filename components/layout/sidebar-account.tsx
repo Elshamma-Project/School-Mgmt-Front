@@ -60,6 +60,7 @@ export function SidebarAccount({ collapsed = false }: SidebarAccountProps) {
       confirmLabel={t("logout")}
       cancelLabel={tCommon("cancel")}
       tone="destructive"
+      cancelTone="blue"
       onConfirm={() => {
         void performLogout();
       }}

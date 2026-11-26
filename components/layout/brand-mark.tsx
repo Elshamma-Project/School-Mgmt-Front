@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { BEE_SM_LOGO_PATH } from "@/lib/brand/assets";
 import { cn } from "@/lib/utils/cn";
 import {
   peekSchoolLogoUrl,
@@ -12,6 +13,11 @@ type BrandMarkProps = {
   className?: string;
   size?: "sm" | "md" | "lg" | "xl";
   alt?: string;
+  /**
+   * `platform` = logo Bee SM (auth, SEO, hors panel).
+   * `school` = logo établissement si défini, sinon Bee SM (panel + documents).
+   */
+  variant?: "platform" | "school";
 };
 
 const SIZE_CLASS = {
@@ -21,16 +27,22 @@ const SIZE_CLASS = {
   xl: "size-24",
 } as const;
 
-const FALLBACK =
-  process.env.NEXT_PUBLIC_SCHOOL_LOGO_URL?.trim() || "/brand/el-shammah-logo.svg";
+const SIZE_PX = {
+  sm: 32,
+  md: 40,
+  lg: 72,
+  xl: 96,
+} as const;
 
 /**
- * Logo école : logo paramétré (blob cache) sinon fichier de marque local.
+ * Marque visuelle : Bee SM par défaut ; logo école uniquement en `variant="school"`
+ * (panel & documents), avec repli Bee SM si l’école n’a pas de logo.
  */
 export function BrandMark({
   className,
   size = "md",
-  alt = "El Shammah",
+  alt = "Bee SM",
+  variant = "school",
 }: BrandMarkProps) {
   const schoolId = useSchoolBrandStore((s) => s.school?.id ?? null);
   const storeLogoUrl = useSchoolBrandStore((s) => s.logoUrl);
@@ -39,18 +51,22 @@ export function BrandMark({
     () => peekSchoolLogoUrl(schoolId),
     () => null,
   );
-  const src = storeLogoUrl || cached || FALLBACK;
+
+  const schoolSrc =
+    variant === "school" ? storeLogoUrl || cached || null : null;
+  const src = schoolSrc || BEE_SM_LOGO_PATH;
+  const px = SIZE_PX[size];
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- blob / SVG branding sans config remote
+    // eslint-disable-next-line @next/next/no-img-element -- blob / branding sans config remote
     <img
       src={src}
       alt={alt}
-      width={size === "xl" ? 96 : size === "lg" ? 72 : size === "md" ? 40 : 32}
-      height={size === "xl" ? 96 : size === "lg" ? 72 : size === "md" ? 40 : 32}
+      width={px}
+      height={px}
       decoding="async"
       className={cn(
-        "shrink-0 rounded-full bg-[var(--ios-card)] object-cover shadow-[var(--ios-shadow-sm)] ring-1 ring-[var(--ios-separator)]",
+        "shrink-0 rounded-full bg-[var(--ios-card)] object-contain p-0.5 shadow-[var(--ios-shadow-sm)] ring-1 ring-[var(--ios-separator)]",
         SIZE_CLASS[size],
         className,
       )}

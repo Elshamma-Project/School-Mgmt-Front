@@ -23,6 +23,13 @@ export const LOGOUT_QUERY = "loggedOut";
 export const LOGOUT_FLAG_KEY = "bee_sm_logged_out";
 
 /**
+ * Une fois la purge post-logout effectuée sur /login, on ne re-purge plus
+ * (évite d’effacer la session du nouvel utilisateur tant que ?loggedOut=1
+ * reste figé dans useSearchParams après history.replaceState).
+ */
+export const LOGOUT_HANDLED_KEY = "bee_sm_logout_handled";
+
+/**
  * Persistance :
  * - access/refresh scellés (token-vault) dans localStorage (survivent à F5)
  * - cookie opaque `bee_sm_session` (Max-Age 30 j) pour éviter un redirect login inutile
