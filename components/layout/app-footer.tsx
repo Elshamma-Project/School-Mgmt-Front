@@ -38,7 +38,7 @@ export function AppFooter({ className, schoolId }: AppFooterProps) {
         <p className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
           <span>
             © {year}{" "}
-            <span className="font-semibold text-white">{schoolName}</span>
+            <span className="font-semibold text-[#F5C518]">{schoolName}</span>
           </span>
           <span aria-hidden className="text-white/25">
             ·

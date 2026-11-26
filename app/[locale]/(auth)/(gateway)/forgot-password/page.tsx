@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import { AuthShell } from "@/components/auth/auth-shell";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 import { getTenantConfig } from "@/lib/tenant/config";
 
@@ -10,7 +9,7 @@ export default async function ForgotPasswordPage() {
   const schoolId = getTenantConfig().schoolId;
 
   return (
-    <AuthShell schoolId={schoolId}>
+    <>
       <h2 className="mb-2 text-[var(--text-title2)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
         {t("forgotPasswordTitle")}
       </h2>
@@ -18,6 +17,6 @@ export default async function ForgotPasswordPage() {
         {t("forgotPasswordSubtitle")}
       </p>
       <ForgotPasswordForm schoolId={schoolId} />
-    </AuthShell>
+    </>
   );
 }

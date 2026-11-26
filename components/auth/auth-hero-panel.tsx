@@ -79,8 +79,8 @@ export function AuthHeroPanel({
         {lead ?? <LoginBrand schoolId={schoolId} />}
       </div>
 
-      {/* Desktop — jour = blanc cassé clair ; nuit = noir (inchangé) */}
-      <div className="relative hidden min-h-0 w-1/2 overflow-hidden bg-[#F5F7FC] transition-[background-color] duration-500 ease-[var(--ease-emphasized)] lg:flex lg:flex-col lg:items-center lg:justify-center lg:px-8 lg:py-6 dark:bg-black">
+      {/* Desktop — jour = même --ios-bg que le formulaire ; nuit = noir */}
+      <div className="relative hidden min-h-0 w-1/2 overflow-hidden bg-[var(--ios-bg)] transition-[background-color] duration-500 ease-[var(--ease-emphasized)] lg:flex lg:flex-col lg:items-center lg:justify-center lg:px-8 lg:py-6 dark:bg-black">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           {/* Halo discret — un coin haut, un coin bas */}
           <motion.div
@@ -93,7 +93,7 @@ export function AuthHeroPanel({
             transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
           />
           <motion.div
-            className="absolute -right-20 -bottom-16 size-[200px] rounded-full bg-[#0A1E44]/[0.04] blur-3xl dark:bg-[#F5C518]/10"
+            className="absolute -right-20 -bottom-16 size-[200px] rounded-full bg-[#0A1E44]/[0.03] blur-3xl dark:bg-[#F5C518]/10"
             animate={
               reduceMotion
                 ? undefined
@@ -109,10 +109,10 @@ export function AuthHeroPanel({
           <AuthNightBees />
         </div>
 
-        {/* Jour uniquement : filet discret */}
+        {/* Trait vertical de séparation — jour / nuit */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-px bg-[#0A1E44]/12 dark:hidden"
+          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-px bg-[var(--ios-separator)] dark:bg-white/12"
         />
 
         <motion.div
@@ -129,9 +129,12 @@ export function AuthHeroPanel({
             <div className="mt-4 w-full">
               <motion.p
                 variants={item}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#0A1E44]/12 bg-[#0A1E44]/[0.04] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#0A1E44] dark:border-[#F5C518]/35 dark:bg-[#F5C518]/12 dark:text-[#F5C518]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C518]/45 bg-[#F5C518]/14 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#0A1E44] dark:border-[#F5C518]/35 dark:bg-[#F5C518]/12 dark:text-[#F5C518]"
               >
-                <ShieldCheck className="size-3 stroke-[2]" aria-hidden />
+                <ShieldCheck
+                  className="size-3 stroke-[2] text-[#C9A012] dark:text-[#F5C518]"
+                  aria-hidden
+                />
                 {t("productSecureBadge")}
               </motion.p>
 
@@ -143,7 +146,7 @@ export function AuthHeroPanel({
               </motion.p>
               <motion.p
                 variants={item}
-                className="mt-2 text-[13px] leading-relaxed text-[#0A1E44]/65 dark:text-white/75"
+                className="mt-2 text-[13px] leading-relaxed text-[#5B6578] dark:text-white/75"
               >
                 {t("productPitchBody")}
               </motion.p>
@@ -160,14 +163,14 @@ export function AuthHeroPanel({
                       reduceMotion ? undefined : { y: -2, scale: 1.015 }
                     }
                     transition={{ duration: 0.2, ease }}
-                    className="group relative flex min-h-[96px] flex-col items-center overflow-hidden rounded-2xl bg-white p-3.5 text-center shadow-[var(--ios-shadow-sm)] ring-1 ring-[#0A1E44]/08 transition-[box-shadow,background-color,ring-color] duration-[var(--duration-normal)] hover:ring-[#0A1E44]/16 dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:ring-white/12 dark:hover:bg-white/[0.1] dark:hover:ring-white/20"
+                    className="group relative flex min-h-[96px] flex-col items-center overflow-hidden rounded-2xl bg-white p-3.5 text-center shadow-[var(--ios-shadow)] ring-1 ring-[#0A1E44]/[0.06] transition-[box-shadow,background-color,ring-color] duration-[var(--duration-normal)] hover:ring-[#0A1E44]/12 dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:ring-white/12 dark:hover:bg-white/[0.1] dark:hover:ring-white/20"
                   >
                     <div
                       aria-hidden
-                      className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-[#F5C518]/12 blur-2xl dark:bg-[#F5C518]/10"
+                      className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-[#F5C518]/[0.16] blur-2xl dark:bg-[#F5C518]/10"
                     />
 
-                    <span className="relative flex size-9 items-center justify-center rounded-xl bg-[#F5C518]/15 text-[#0A1E44] shadow-sm ring-1 ring-[#F5C518]/30 group-hover:bg-[#F5C518]/22 dark:bg-[#F5C518]/15 dark:text-[#F5C518] dark:ring-[#F5C518]/25">
+                    <span className="relative flex size-9 items-center justify-center rounded-xl bg-white text-[#0A1E44] shadow-[0_1px_2px_rgba(10,30,68,0.06)] ring-1 ring-[#F5C518]/35 group-hover:ring-[#F5C518]/55 dark:bg-[#F5C518]/15 dark:text-[#F5C518] dark:shadow-none dark:ring-[#F5C518]/25">
                       <Icon className="size-4 stroke-[1.75]" aria-hidden />
                     </span>
 
@@ -175,7 +178,7 @@ export function AuthHeroPanel({
                       <p className="text-[12.5px] font-semibold leading-snug tracking-[-0.01em] text-[#0A1E44] dark:text-white">
                         {t(shortKey)}
                       </p>
-                      <p className="mt-1 line-clamp-2 text-[10.5px] leading-snug text-[#0A1E44]/55 dark:text-white/55">
+                      <p className="mt-1 line-clamp-2 text-[10.5px] leading-snug text-[#6B7285] dark:text-white/55">
                         {t(detailKey)}
                       </p>
                     </div>

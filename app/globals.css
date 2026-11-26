@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: suit la classe html.dark (toggle app), pas prefers-color-scheme */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   /* ——— Couleurs système (iOS light) ——— */
   --ios-blue: #007aff;
