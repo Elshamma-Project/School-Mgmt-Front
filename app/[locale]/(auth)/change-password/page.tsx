@@ -23,15 +23,15 @@ export default async function ChangePasswordPage() {
               variant="platform"
               size="lg"
               alt={tCommon("appName")}
-              className="mb-4 lg:mb-3 lg:size-[7.5rem] lg:rounded-2xl lg:bg-white lg:p-2.5 lg:shadow-[0_12px_40px_rgba(0,0,0,0.25)] lg:ring-0"
+              className="mb-4 lg:mb-3 lg:size-36 lg:rounded-2xl lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0"
             />
-            <p className="text-[var(--text-footnote)] font-semibold uppercase tracking-[0.12em] text-[var(--ios-secondary-label)] lg:text-[#F5C518]">
+            <p className="text-[var(--text-footnote)] font-semibold uppercase tracking-[0.12em] text-[var(--ios-secondary-label)] lg:text-[#0A1E44] lg:dark:text-[#F5C518]">
               {tCommon("schoolName")}
             </p>
-            <h1 className="mt-2 text-[var(--text-title1)] font-bold tracking-[-0.03em] text-[var(--ios-label)] lg:text-white">
+            <h1 className="mt-2 text-[var(--text-title1)] font-bold tracking-[-0.03em] text-[var(--ios-label)] lg:text-[#0A1E44] lg:dark:text-white">
               {t("changePasswordTitle")}
             </h1>
-            <p className="mt-3 max-w-md text-[var(--text-body)] leading-relaxed text-[var(--ios-secondary-label)] lg:text-white/70">
+            <p className="mt-3 max-w-md text-[var(--text-body)] leading-relaxed text-[var(--ios-secondary-label)] lg:text-[#0A1E44]/65 lg:dark:text-white/70">
               {t("changePasswordSubtitle")}
             </p>
           </div>

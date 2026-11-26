@@ -2,18 +2,18 @@
 
 import type { ReactNode } from "react";
 import {
-  Activity,
+  BarChart3,
   CalendarDays,
-  GraduationCap,
-  Languages,
+  ClipboardList,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { AuthNightBees } from "@/components/auth/auth-night-bees";
 import { LoginBrand } from "@/components/auth/login-brand";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { cn } from "@/lib/utils/cn";
 
 type AuthHeroPanelProps = {
   schoolId: string;
@@ -25,30 +25,26 @@ const FEATURES = [
   {
     shortKey: "productPitchPoint1Short" as const,
     detailKey: "productPitchPoint1" as const,
-    Icon: GraduationCap,
-    highlight: false,
+    Icon: ClipboardList,
   },
   {
     shortKey: "productPitchPoint2Short" as const,
     detailKey: "productPitchPoint2" as const,
     Icon: CalendarDays,
-    highlight: false,
   },
   {
     shortKey: "productPitchPoint3Short" as const,
     detailKey: "productPitchPoint3" as const,
-    Icon: Languages,
-    highlight: false,
+    Icon: Users,
   },
   {
     shortKey: "productPitchPoint4Short" as const,
     detailKey: "productPitchPoint4" as const,
-    Icon: Activity,
-    highlight: true,
+    Icon: BarChart3,
   },
 ];
 
-/** Marque auth : simple sur mobile ; panneau navy animé sur desktop. */
+/** Marque auth : simple sur mobile ; panneau héros desktop (clair / noir). */
 export function AuthHeroPanel({
   schoolId,
   lead,
@@ -83,29 +79,41 @@ export function AuthHeroPanel({
         {lead ?? <LoginBrand schoolId={schoolId} />}
       </div>
 
-      {/* Desktop — héros navy, compact pour tenir sans scroll */}
-      <div className="relative hidden min-h-0 w-1/2 overflow-hidden lg:flex lg:flex-col lg:items-center lg:justify-center lg:bg-[#0A1E44] lg:px-8 lg:py-6">
+      {/* Desktop — jour = blanc cassé clair ; nuit = noir (inchangé) */}
+      <div className="relative hidden min-h-0 w-1/2 overflow-hidden bg-[#F5F7FC] transition-[background-color] duration-500 ease-[var(--ease-emphasized)] lg:flex lg:flex-col lg:items-center lg:justify-center lg:px-8 lg:py-6 dark:bg-black">
         <div aria-hidden className="pointer-events-none absolute inset-0">
+          {/* Halo discret — un coin haut, un coin bas */}
           <motion.div
-            className="absolute -top-24 -left-16 size-[240px] rounded-full bg-[#F5C518]/15 blur-3xl"
+            className="absolute -top-24 -left-16 size-[220px] rounded-full bg-[#F5C518]/10 blur-3xl dark:bg-[#F5C518]/14"
             animate={
               reduceMotion
                 ? undefined
-                : { x: [0, 14, 0], y: [0, 10, 0], scale: [1, 1.06, 1] }
+                : { x: [0, 10, 0], y: [0, 8, 0], opacity: [0.55, 0.85, 0.55] }
             }
-            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
           />
           <motion.div
-            className="absolute -right-20 bottom-6 size-[260px] rounded-full bg-[#1B4F9C]/40 blur-3xl"
+            className="absolute -right-20 -bottom-16 size-[200px] rounded-full bg-[#0A1E44]/[0.04] blur-3xl dark:bg-[#F5C518]/10"
             animate={
               reduceMotion
                 ? undefined
-                : { x: [0, -12, 0], y: [0, -14, 0], scale: [1, 1.08, 1] }
+                : { x: [0, -8, 0], y: [0, -10, 0], opacity: [0.45, 0.75, 0.45] }
             }
-            transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
           />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(245,197,24,0.12),transparent_55%)]" />
+
+          {/* Nuit : fondu vers le panneau droit */}
+          <div className="absolute inset-y-0 right-0 hidden w-28 bg-gradient-to-r from-transparent via-[color-mix(in_srgb,var(--ios-bg)_35%,transparent)] to-[var(--ios-bg)] dark:block" />
+          <div className="absolute inset-y-0 right-0 hidden w-16 bg-gradient-to-r from-transparent to-[var(--ios-bg)] opacity-80 blur-md dark:block" />
+
+          <AuthNightBees />
         </div>
+
+        {/* Jour uniquement : filet discret */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-px bg-[#0A1E44]/12 dark:hidden"
+        />
 
         <motion.div
           className="relative z-[1] flex w-full max-w-[380px] flex-col items-center text-center"
@@ -114,14 +122,14 @@ export function AuthHeroPanel({
           animate="show"
         >
           <motion.div variants={item} className="w-full">
-            {lead ?? <LoginBrand schoolId={schoolId} embedded onDarkDesktop />}
+            {lead ?? <LoginBrand schoolId={schoolId} embedded heroPanel />}
           </motion.div>
 
           {showProductPitch ? (
             <div className="mt-4 w-full">
               <motion.p
                 variants={item}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C518]/35 bg-[#F5C518]/12 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#F5C518]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#0A1E44]/12 bg-[#0A1E44]/[0.04] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#0A1E44] dark:border-[#F5C518]/35 dark:bg-[#F5C518]/12 dark:text-[#F5C518]"
               >
                 <ShieldCheck className="size-3 stroke-[2]" aria-hidden />
                 {t("productSecureBadge")}
@@ -129,56 +137,49 @@ export function AuthHeroPanel({
 
               <motion.p
                 variants={item}
-                className="mt-3 text-[1.25rem] font-bold tracking-[-0.03em] text-white xl:text-[1.4rem]"
+                className="mt-3 text-[1.25rem] font-bold tracking-[-0.03em] text-[#0A1E44] xl:text-[1.4rem] dark:text-white"
               >
                 {t("productPitchTitle")}
               </motion.p>
               <motion.p
                 variants={item}
-                className="mt-2 text-[13px] leading-relaxed text-white/75"
+                className="mt-2 text-[13px] leading-relaxed text-[#0A1E44]/65 dark:text-white/75"
               >
                 {t("productPitchBody")}
               </motion.p>
 
               <motion.ul
                 variants={item}
-                className="mt-4 grid grid-cols-2 gap-2 text-left"
+                className="mt-4 grid grid-cols-2 gap-2.5 text-left"
               >
-                {FEATURES.map(({ shortKey, detailKey, Icon, highlight }) => (
-                  <li
+                {FEATURES.map(({ shortKey, detailKey, Icon }) => (
+                  <motion.li
                     key={shortKey}
                     title={t(detailKey)}
-                    className={cn(
-                      "relative flex min-h-[88px] flex-col justify-between rounded-xl border p-3",
-                      highlight
-                        ? "border-[#F5C518]/45 bg-[#F5C518]/15 shadow-[0_0_0_1px_rgba(245,197,24,0.12)]"
-                        : "border-white/10 bg-white/5",
-                    )}
+                    whileHover={
+                      reduceMotion ? undefined : { y: -2, scale: 1.015 }
+                    }
+                    transition={{ duration: 0.2, ease }}
+                    className="group relative flex min-h-[96px] flex-col items-center overflow-hidden rounded-2xl bg-white p-3.5 text-center shadow-[var(--ios-shadow-sm)] ring-1 ring-[#0A1E44]/08 transition-[box-shadow,background-color,ring-color] duration-[var(--duration-normal)] hover:ring-[#0A1E44]/16 dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:ring-white/12 dark:hover:bg-white/[0.1] dark:hover:ring-white/20"
                   >
-                    {highlight ? (
-                      <span className="absolute top-2 right-2 rounded-full bg-[#F5C518] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[#0A1E44]">
-                        {t("productPitchPoint4Badge")}
-                      </span>
-                    ) : null}
-                    <span
-                      className={cn(
-                        "flex size-8 items-center justify-center rounded-lg",
-                        highlight
-                          ? "bg-[#F5C518] text-[#0A1E44]"
-                          : "bg-[#F5C518]/15 text-[#F5C518]",
-                      )}
-                    >
-                      <Icon className="size-3.5 stroke-[1.75]" aria-hidden />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-[#F5C518]/12 blur-2xl dark:bg-[#F5C518]/10"
+                    />
+
+                    <span className="relative flex size-9 items-center justify-center rounded-xl bg-[#F5C518]/15 text-[#0A1E44] shadow-sm ring-1 ring-[#F5C518]/30 group-hover:bg-[#F5C518]/22 dark:bg-[#F5C518]/15 dark:text-[#F5C518] dark:ring-[#F5C518]/25">
+                      <Icon className="size-4 stroke-[1.75]" aria-hidden />
                     </span>
-                    <span
-                      className={cn(
-                        "mt-2 text-[12px] font-semibold leading-snug",
-                        highlight ? "text-[#F5C518]" : "text-white/90",
-                      )}
-                    >
-                      {t(shortKey)}
-                    </span>
-                  </li>
+
+                    <div className="relative mt-auto w-full pt-3">
+                      <p className="text-[12.5px] font-semibold leading-snug tracking-[-0.01em] text-[#0A1E44] dark:text-white">
+                        {t(shortKey)}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-[10.5px] leading-snug text-[#0A1E44]/55 dark:text-white/55">
+                        {t(detailKey)}
+                      </p>
+                    </div>
+                  </motion.li>
                 ))}
               </motion.ul>
 
@@ -186,8 +187,8 @@ export function AuthHeroPanel({
                 variants={item}
                 className="mt-5 flex items-center justify-center gap-2"
               >
-                <ThemeToggle tone="onDark" />
-                <LocaleSwitcher className="w-auto" tone="onDark" />
+                <ThemeToggle tone="hero" />
+                <LocaleSwitcher className="w-auto" tone="hero" />
               </motion.div>
             </div>
           ) : (
@@ -195,8 +196,8 @@ export function AuthHeroPanel({
               variants={item}
               className="mt-5 flex items-center justify-center gap-2"
             >
-              <ThemeToggle tone="onDark" />
-              <LocaleSwitcher className="w-auto" tone="onDark" />
+              <ThemeToggle tone="hero" />
+              <LocaleSwitcher className="w-auto" tone="hero" />
             </motion.div>
           )}
         </motion.div>

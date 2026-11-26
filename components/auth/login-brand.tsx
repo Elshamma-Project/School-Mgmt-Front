@@ -10,15 +10,15 @@ type LoginBrandProps = {
   schoolId: string;
   /** Dans AuthShell : pas de marge bas / largeur forcée. */
   embedded?: boolean;
-  /** Texte clair + logo sur plaque claire (panneau navy desktop). */
-  onDarkDesktop?: boolean;
+  /** Panneau héros desktop (clair ou noir selon le thème). */
+  heroPanel?: boolean;
 };
 
 /** Logo Bee SM + nom établissement (API publique) sur les écrans auth. */
 export function LoginBrand({
   schoolId,
   embedded = false,
-  onDarkDesktop = false,
+  heroPanel = false,
 }: LoginBrandProps) {
   const tCommon = useTranslations("common");
   const locale = useLocale();
@@ -47,23 +47,23 @@ export function LoginBrand({
         alt={tCommon("appName")}
         className={cn(
           "mb-4",
-          onDarkDesktop &&
-            "lg:mb-3 lg:size-[7.5rem] lg:rounded-2xl lg:bg-white lg:p-2.5 lg:shadow-[0_12px_40px_rgba(0,0,0,0.25)] lg:ring-0",
+          heroPanel &&
+            "lg:mb-3 lg:size-36 lg:rounded-2xl lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0",
         )}
       />
       <p
         className={cn(
           "text-[var(--text-footnote)] font-semibold uppercase tracking-[0.12em] text-[var(--ios-secondary-label)]",
-          onDarkDesktop && "lg:text-[#F5C518]",
+          heroPanel && "lg:text-[#0A1E44] lg:dark:text-[#F5C518]",
         )}
       >
         {name || tCommon("schoolName")}
       </p>
-      {/* Sur navy, le logo contient déjà « Bee SM » — on évite le doublon. */}
+      {/* Sur héros desktop, le logo contient déjà « Bee SM ». */}
       <h1
         className={cn(
           "mt-2 text-[var(--text-title1)] font-bold tracking-[-0.03em] text-[var(--ios-label)]",
-          onDarkDesktop && "lg:hidden",
+          heroPanel && "lg:hidden",
         )}
       >
         {tCommon("appName")}

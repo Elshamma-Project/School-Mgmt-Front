@@ -19,7 +19,7 @@ export function AuthSchoolLogo() {
   const alt = displayName(locale) || t("schoolName");
 
   return (
-    <div className="mb-5 flex justify-center lg:mb-6">
+    <div className="mb-5 flex justify-center lg:mb-4">
       {/* eslint-disable-next-line @next/next/no-img-element -- blob / URL école */}
       <img
         src={logoUrl}
@@ -27,7 +27,7 @@ export function AuthSchoolLogo() {
         width={56}
         height={56}
         decoding="async"
-        className="size-14 rounded-full bg-[var(--ios-card)] object-cover shadow-[var(--ios-shadow-sm)] ring-1 ring-[var(--ios-separator)]"
+        className="size-14 rounded-full bg-[var(--ios-card)] object-cover shadow-[var(--ios-shadow-sm)] ring-1 ring-[var(--ios-separator)] lg:size-12"
       />
     </div>
   );

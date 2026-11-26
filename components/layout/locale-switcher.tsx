@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils/cn";
 
 type LocaleSwitcherProps = {
   className?: string;
-  tone?: "default" | "onDark";
+  tone?: "default" | "onDark" | "hero";
 };
 
 export function LocaleSwitcher({ className, tone = "default" }: LocaleSwitcherProps) {

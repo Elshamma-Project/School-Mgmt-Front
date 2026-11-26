@@ -9,8 +9,8 @@ import { useThemeStore } from "@/stores/theme-store";
 
 type ThemeToggleProps = {
   className?: string;
-  /** `onDark` = lisible sur fond navy (auth héros). */
-  tone?: "default" | "onDark";
+  /** `onDark` = fond sombre ; `hero` = clair en jour / sombre en nuit (auth). */
+  tone?: "default" | "onDark" | "hero";
 };
 
 /** Bascule clair / sombre — icône animée, transition de thème fluide. */
@@ -27,7 +27,6 @@ export function ThemeToggle({ className, tone = "default" }: ThemeToggleProps) {
 
   const isDark = ready && theme === "dark";
   const label = isDark ? t("themeToLight") : t("themeToDark");
-  const onDark = tone === "onDark";
 
   return (
     <button
@@ -37,9 +36,12 @@ export function ThemeToggle({ className, tone = "default" }: ThemeToggleProps) {
       title={label}
       className={cn(
         "pressable relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[var(--radius-sm)] transition-[background-color,box-shadow,color] duration-[var(--duration-normal)] ease-[var(--ease-emphasized)] focus-visible:shadow-[var(--focus-ring)]",
-        onDark
-          ? "bg-white/12 text-[#F5C518] ring-1 ring-white/20 hover:bg-[#F5C518] hover:text-[#0A1E44]"
-          : "bg-[var(--ios-fill)] text-[var(--ios-label)] hover:bg-[var(--ios-fill-secondary)]",
+        tone === "onDark" &&
+          "bg-white/12 text-[#F5C518] ring-1 ring-white/20 hover:bg-[#F5C518] hover:text-[#0A1E44]",
+        tone === "hero" &&
+          "bg-[var(--ios-fill)] text-[var(--ios-label)] hover:bg-[var(--ios-fill-secondary)] dark:bg-white/12 dark:text-[#F5C518] dark:ring-1 dark:ring-white/20 dark:hover:bg-[#F5C518] dark:hover:text-[#0A1E44]",
+        tone === "default" &&
+          "bg-[var(--ios-fill)] text-[var(--ios-label)] hover:bg-[var(--ios-fill-secondary)]",
         className,
       )}
     >
