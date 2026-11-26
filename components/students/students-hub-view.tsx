@@ -32,7 +32,6 @@ import { Select } from "@/components/ui/select";
 import { StatCard } from "@/components/ui/stat-card";
 import {
   HubLoadingRows,
-  HubStatusPill,
   HubTableShell,
   HubToolbar,
   HubYearBanner,
@@ -44,6 +43,10 @@ import {
   type SchoolClassResponse,
   type SectionCode,
 } from "@/lib/api/academic";
+import {
+  listSolvencySnapshots,
+  type SolvencyStatus,
+} from "@/lib/api/fees";
 import {
   deactivateStudent,
   listEnrollments,
@@ -98,6 +101,35 @@ function resolveStudentAge(student: StudentResponse): number | null {
   return ageFromDateOfBirth(student.dateOfBirth);
 }
 
+function SolvencyPill({
+  status,
+  labels,
+}: {
+  status: SolvencyStatus | undefined;
+  labels: Record<SolvencyStatus, string>;
+}) {
+  const resolved: SolvencyStatus = status ?? "NOT_APPLICABLE";
+  const tone =
+    resolved === "SOLVENT"
+      ? "bg-[var(--ios-success-soft)] text-[var(--ios-success)]"
+      : resolved === "PENDING"
+        ? "bg-[color-mix(in_srgb,#f59e0b_18%,var(--ios-card))] text-[#b45309]"
+        : resolved === "INSOLVENT"
+          ? "bg-[var(--ios-danger-soft)] text-[var(--ios-danger)]"
+          : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+        tone,
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+      {labels[resolved]}
+    </span>
+  );
+}
+
 export function StudentsHubView() {
   const t = useTranslations("students");
   const tAcademic = useTranslations("academic");
@@ -123,6 +155,9 @@ export function StudentsHubView() {
   /** studentId → classe / section (année courante). */
   const [placementByStudentId, setPlacementByStudentId] = useState<
     Record<string, StudentPlacement>
+  >({});
+  const [solvencyByStudentId, setSolvencyByStudentId] = useState<
+    Record<string, SolvencyStatus>
   >({});
   const [filterSection, setFilterSection] = useState<SectionFilter>("all");
   const [filterClassId, setFilterClassId] = useState<string>("all");
@@ -189,10 +224,29 @@ export function StudentsHubView() {
           };
         }
         setPlacementByStudentId(nextPlacement);
+
+        const studentIds = studentsPage.content.map((s) => s.id);
+        if (studentIds.length > 0) {
+          try {
+            const snapshots = await listSolvencySnapshots({
+              academicYearId: year.id,
+              studentIds,
+              schoolId,
+            });
+            setSolvencyByStudentId(
+              Object.fromEntries(snapshots.map((s) => [s.studentId, s.status])),
+            );
+          } catch {
+            setSolvencyByStudentId({});
+          }
+        } else {
+          setSolvencyByStudentId({});
+        }
       } else {
         setEnrollments([]);
         setClasses([]);
         setPlacementByStudentId({});
+        setSolvencyByStudentId({});
       }
     } catch (error) {
       if (isAuthFailure(error)) return;
@@ -202,6 +256,7 @@ export function StudentsHubView() {
       setEnrollments([]);
       setClasses([]);
       setPlacementByStudentId({});
+      setSolvencyByStudentId({});
     } finally {
       setLoading(false);
     }
@@ -785,10 +840,14 @@ export function StudentsHubView() {
                         <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--ios-label)]">
                           {item.fullName}
                         </p>
-                        <HubStatusPill
-                          active={item.active}
-                          activeLabel={t("statusActive")}
-                          inactiveLabel={t("inactive")}
+                        <SolvencyPill
+                          status={solvencyByStudentId[item.id]}
+                          labels={{
+                            SOLVENT: t("solvency.SOLVENT"),
+                            PENDING: t("solvency.PENDING"),
+                            INSOLVENT: t("solvency.INSOLVENT"),
+                            NOT_APPLICABLE: t("solvency.NOT_APPLICABLE"),
+                          }}
                         />
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-[var(--ios-secondary-label)]">
@@ -881,7 +940,7 @@ export function StudentsHubView() {
                     {t("columns.age")}
                   </th>
                   <th className="px-3 py-3.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-                    {t("columns.status")}
+                    {t("columns.solvency")}
                   </th>
                   <th className="px-5 py-3.5 text-right text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
                     {t("columns.actions")}
@@ -967,10 +1026,14 @@ export function StudentsHubView() {
                       </span>
                     </td>
                     <td className="px-3 py-3.5">
-                      <HubStatusPill
-                        active={item.active}
-                        activeLabel={t("statusActive")}
-                        inactiveLabel={t("inactive")}
+                      <SolvencyPill
+                        status={solvencyByStudentId[item.id]}
+                        labels={{
+                          SOLVENT: t("solvency.SOLVENT"),
+                          PENDING: t("solvency.PENDING"),
+                          INSOLVENT: t("solvency.INSOLVENT"),
+                          NOT_APPLICABLE: t("solvency.NOT_APPLICABLE"),
+                        }}
                       />
                     </td>
                     <td className="px-5 py-3.5 text-right">

@@ -109,6 +109,75 @@ export async function getStudent(
   return apiRequest<StudentResponse>(`/api/v1/students/${encodeURIComponent(id)}${suffix}`);
 }
 
+export type StudentYearRecordResponse = {
+  enrollmentId: string;
+  studentId: string;
+  academicYearId: string;
+  academicYearLabel: string | null;
+  academicYearStatus: string | null;
+  classId: string;
+  className: string | null;
+  levelId: string;
+  levelCode: string | null;
+  rollNumber: number | null;
+  status: string;
+  enrolledOn: string | null;
+  leftOn: string | null;
+  repeater: boolean;
+};
+
+export type StudentAcademicRecordResponse = {
+  studentId: string;
+  schoolId: string;
+  years: StudentYearRecordResponse[];
+};
+
+export async function getStudentAcademicRecord(
+  id: string,
+  schoolId?: string | null,
+): Promise<StudentAcademicRecordResponse> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<StudentAcademicRecordResponse>(
+    `/api/v1/students/${encodeURIComponent(id)}/academic-record${suffix}`,
+  );
+}
+
+export async function fetchStudentSchoolPhotoBlob(
+  id: string,
+  schoolId?: string | null,
+): Promise<Blob | null> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  try {
+    return await apiRequest<Blob>(
+      `/api/v1/students/${encodeURIComponent(id)}/school-photo${suffix}`,
+      { responseType: "blob", clearSessionOnFailure: false },
+    );
+  } catch {
+    return null;
+  }
+}
+
+export type GuardianResponse = {
+  id: string;
+  schoolId: string;
+  lastName: string;
+  firstName: string;
+  fullName: string;
+  contact: StudentContactDto;
+  active: boolean;
+};
+
+export async function getGuardian(
+  id: string,
+  schoolId?: string | null,
+): Promise<GuardianResponse> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<GuardianResponse>(`/api/v1/guardians/${encodeURIComponent(id)}${suffix}`);
+}
+
 export async function deactivateStudent(
   id: string,
   schoolId?: string | null,

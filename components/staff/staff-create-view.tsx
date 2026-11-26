@@ -11,6 +11,7 @@ import {
   User,
   UserRound,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ type FieldErrors = {
   phone?: string;
 };
 
-type CreateKind = "TEACHER" | "OTHER" | "HEAD_OF_SCHOOL" | "SECRETARY";
+type CreateKind = "TEACHER" | "OTHER" | "HEAD_OF_SCHOOL" | "SECRETARY" | "ACCOUNTANT";
 
 function createInitials(lastName: string, firstName: string): string {
   const last = lastName.trim().charAt(0);
@@ -88,6 +89,12 @@ const KIND_VISUAL: Record<
     ink: "text-[var(--ios-blue)]",
     ring: "ring-[color-mix(in_srgb,var(--ios-blue)_28%,transparent)]",
   },
+  ACCOUNTANT: {
+    icon: Wallet,
+    soft: "bg-[var(--ios-warning-soft)]",
+    ink: "text-[var(--ios-warning)]",
+    ring: "ring-[color-mix(in_srgb,var(--ios-warning)_28%,transparent)]",
+  },
 };
 
 export function StaffCreateView() {
@@ -122,6 +129,7 @@ export function StaffCreateView() {
       ? ([
           { value: "HEAD_OF_SCHOOL", label: t("functions.HEAD_OF_SCHOOL") },
           { value: "SECRETARY", label: t("functions.SECRETARY") },
+          { value: "ACCOUNTANT", label: t("functions.ACCOUNTANT") },
         ] as const)
       : []),
   ];

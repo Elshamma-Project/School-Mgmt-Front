@@ -164,7 +164,7 @@ export function RoleDashboard() {
           </Link>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ios-tertiary-label)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ios-secondary-label)]">
               {t(greetingKey())}
             </p>
             <h1 className="mt-0.5 truncate text-[var(--text-title1)] font-semibold tracking-[-0.03em] text-[var(--ios-label)]">

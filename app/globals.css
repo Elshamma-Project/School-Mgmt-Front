@@ -15,7 +15,8 @@
   --ios-fill-tertiary: #c7c7cc;
   --ios-label: #000000;
   --ios-secondary-label: rgba(60, 60, 67, 0.6);
-  --ios-tertiary-label: rgba(60, 60, 67, 0.3);
+  /* 0.45 (vs iOS 0.3) : captions uppercase 11px lisibles sur fond clair */
+  --ios-tertiary-label: rgba(60, 60, 67, 0.45);
   --ios-quaternary-label: rgba(60, 60, 67, 0.18);
   --ios-separator: rgba(60, 60, 67, 0.12);
   --ios-opaque-separator: #c6c6c8;

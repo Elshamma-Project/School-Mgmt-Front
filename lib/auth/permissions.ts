@@ -30,7 +30,11 @@ export type UiCapability =
   | "manageGradeTemplates"
   | "manageSchoolSettings"
   | "viewAuditJournal"
-  | "managePlatform";
+  | "managePlatform"
+  /** Direction : toujours. Administration : seulement si StaffFunction.ACCOUNTANT (vérif serveur + /fees/access). */
+  | "recordFeePayments"
+  /** Direction seule (barèmes scolarité). */
+  | "manageFeeSchedules";
 
 const ROLE_CAPS: Record<AppRole, UiCapability[]> = {
   STUDENT: ["viewOwnProfile", "viewOwnGrades", "downloadAnnualReport", "viewTimetable"],
@@ -61,6 +65,7 @@ const ROLE_CAPS: Record<AppRole, UiCapability[]> = {
     "editOpenSequenceGrades",
     "manageSchoolSettings",
     "viewAuditJournal",
+    // recordFeePayments : confirmé via GET /fees/access (fonction ACCOUNTANT)
   ],
   DIRECTOR: [
     "reviewReportSheets",
@@ -81,6 +86,8 @@ const ROLE_CAPS: Record<AppRole, UiCapability[]> = {
     "manageGradeTemplates",
     "manageSchoolSettings",
     "viewAuditJournal",
+    "recordFeePayments",
+    "manageFeeSchedules",
   ],
   SUPER_ADMIN: [
     "reviewReportSheets",
@@ -102,6 +109,8 @@ const ROLE_CAPS: Record<AppRole, UiCapability[]> = {
     "manageSchoolSettings",
     "viewAuditJournal",
     "managePlatform",
+    "recordFeePayments",
+    "manageFeeSchedules",
   ],
 };
 
