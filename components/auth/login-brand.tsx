@@ -31,7 +31,7 @@ export function LoginBrand({ schoolId, embedded = false }: LoginBrandProps) {
       className={cn(
         "flex w-full flex-col",
         embedded
-          ? "items-center text-center lg:items-start lg:text-left"
+          ? "items-center text-center"
           : "mb-8 max-w-[380px] items-center text-center",
       )}
     >
@@ -39,7 +39,7 @@ export function LoginBrand({ schoolId, embedded = false }: LoginBrandProps) {
         variant="platform"
         size="lg"
         alt={tCommon("appName")}
-        className="mb-4"
+        className="mb-4 lg:mb-5 lg:size-40 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0"
       />
       <p className="text-[var(--text-footnote)] font-semibold uppercase tracking-[0.12em] text-[var(--ios-secondary-label)]">
         {name || tCommon("schoolName")}

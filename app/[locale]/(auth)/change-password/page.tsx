@@ -18,7 +18,7 @@ export default async function ChangePasswordPage() {
         schoolId={schoolId}
         showProductPitch={false}
         lead={
-          <div className="flex w-full flex-col items-center text-center lg:items-start lg:text-left">
+          <div className="flex w-full flex-col items-center text-center">
             <BrandMark
               variant="platform"
               size="lg"

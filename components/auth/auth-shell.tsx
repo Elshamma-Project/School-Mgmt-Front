@@ -38,20 +38,21 @@ export function AuthShell({
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_color-mix(in_srgb,var(--ios-blue)_12%,transparent),_transparent_55%)]"
       />
 
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-10">
-        <div className="grid w-full max-w-[380px] items-center gap-8 lg:max-w-5xl lg:grid-cols-2 lg:gap-14 xl:gap-20">
-          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+      <div className="relative z-10 flex flex-1 flex-col lg:flex-row">
+        {/* Colonne gauche — marque + pitch (desktop) ; empilé au-dessus sur mobile */}
+        <div className="flex w-full flex-col items-center justify-center bg-[var(--ios-card)] px-5 pt-10 pb-6 lg:w-1/2 lg:px-10 lg:py-10">
+          <div className="flex w-full max-w-[380px] flex-col items-center text-center">
             {lead ?? <LoginBrand schoolId={schoolId} embedded />}
 
             {showProductPitch ? (
-              <div className="mt-5 max-w-md space-y-3 lg:mt-6">
+              <div className="mt-6 hidden w-full max-w-md space-y-3 lg:block">
                 <p className="text-[var(--text-title3)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
                   {t("productPitchTitle")}
                 </p>
                 <p className="text-[var(--text-body)] leading-relaxed text-[var(--ios-secondary-label)]">
                   {t("productPitchBody")}
                 </p>
-                <ul className="space-y-2 text-left text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
+                <ul className="mx-auto max-w-sm space-y-2 text-left text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
                   <li className="flex gap-2">
                     <span
                       aria-hidden
@@ -77,13 +78,16 @@ export function AuthShell({
               </div>
             ) : null}
 
-            <div className="mt-8 hidden items-center gap-2 lg:flex">
+            <div className="mt-8 hidden items-center justify-center gap-2 lg:flex">
               <ThemeToggle />
               <LocaleSwitcher className="w-auto" />
             </div>
           </div>
+        </div>
 
-          <div className="w-full">
+        {/* Colonne droite — formulaire centré dans sa moitié */}
+        <div className="flex w-full flex-col items-center justify-center px-5 pb-10 lg:w-1/2 lg:px-10 lg:py-10">
+          <div className="w-full max-w-[380px]">
             <div className="w-full rounded-[var(--radius-xl)] bg-[var(--ios-card)] p-6 shadow-[var(--ios-shadow)]">
               {children}
             </div>
