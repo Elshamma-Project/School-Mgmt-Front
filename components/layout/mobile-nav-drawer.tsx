@@ -49,7 +49,7 @@ export function MobileNavDrawer({ open, onOpenChange }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = useAuthStore((s) => s.user);
-  const schoolId = useAuthStore((s) => s.schoolId);
+  const schoolId = useAuthStore((s) => s.user?.schoolId);
   const schoolName = useSchoolBrandStore((s) => s.displayName(locale));
   const role = primaryRole(user);
   const rawItems = getNavItemsForRole(role);

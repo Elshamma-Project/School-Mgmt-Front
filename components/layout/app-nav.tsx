@@ -40,7 +40,7 @@ export function SidebarNav({ collapsed = false }: SidebarNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = useAuthStore((s) => s.user);
-  const schoolId = useAuthStore((s) => s.schoolId);
+  const schoolId = useAuthStore((s) => s.user?.schoolId);
   const role = primaryRole(user);
   const rawItems = getNavItemsForRole(role);
   const [allowSolvency, setAllowSolvency] = useState(

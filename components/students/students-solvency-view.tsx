@@ -187,9 +187,9 @@ export function StudentsSolvencyView() {
   const locale = useLocale();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const schoolId = useAuthStore((s) => s.schoolId);
+  const schoolId = useAuthStore((s) => s.user?.schoolId);
   const role = primaryRole(user);
-  const workspaceHome = getRoleHomePath(role);
+  const workspaceHome = role ? getRoleHomePath(role) : "/administration";
 
   const [bootLoading, setBootLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);

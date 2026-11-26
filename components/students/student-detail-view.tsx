@@ -926,7 +926,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                               : "text-[var(--text-footnote)] text-[var(--ios-tertiary-label)]"
                           }
                         >
-                          {hasLogin
+                          {hasLogin && login
                             ? t("detail.guardianLogin", { username: login })
                             : t("detail.guardianNoLogin")}
                         </p>
