@@ -187,15 +187,19 @@ export function HubToolbar({
 export function HubTableShell({
   children,
   countLabel,
+  footer,
 }: {
   children: ReactNode;
   countLabel: string;
+  /** Actions / pagination à droite du compteur. */
+  footer?: ReactNode;
 }) {
   return (
     <div className="hidden overflow-hidden rounded-[var(--radius-xl)] border border-[var(--ios-separator)]/50 bg-[var(--ios-card)] shadow-[var(--ios-shadow)] md:block">
       <div className="overflow-x-auto">{children}</div>
-      <div className="flex items-center justify-between border-t border-[var(--ios-separator)]/60 bg-[color-mix(in_srgb,var(--ios-fill)_28%,var(--ios-card))] px-5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ios-separator)]/60 bg-[color-mix(in_srgb,var(--ios-fill)_28%,var(--ios-card))] px-5 py-2.5">
         <p className="text-[11px] text-[var(--ios-secondary-label)]">{countLabel}</p>
+        {footer ? <div className="flex flex-wrap items-center gap-2">{footer}</div> : null}
       </div>
     </div>
   );

@@ -36,8 +36,10 @@ export type StudentResponse = {
   lastName: string;
   firstName: string;
   fullName: string;
-  sex: "M" | "F" | null;
+  sex: "MALE" | "FEMALE" | null;
   dateOfBirth: string | null;
+  /** Âge en années révolues (Africa/Douala), dérivé de dateOfBirth. */
+  age?: number | null;
   placeOfBirth: string | null;
   nationality: string | null;
   /** Photo scolaire bulletin (≠ avatar compte). */
@@ -65,7 +67,7 @@ export type EnrollmentResponse = {
   /** Enrichi côté API depuis Student. */
   studentMatricule?: string | null;
   studentFullName?: string | null;
-  studentSex?: "M" | "F" | null;
+  studentSex?: "MALE" | "FEMALE" | null;
 };
 
 function schoolParams(schoolId?: string | null): Record<string, string> {
@@ -96,6 +98,39 @@ export async function listStudents(options: {
     ...schoolParams(options.schoolId),
   });
   return apiRequest<PageResponse<StudentResponse>>(`/api/v1/students?${qs}`);
+}
+
+export async function getStudent(
+  id: string,
+  schoolId?: string | null,
+): Promise<StudentResponse> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<StudentResponse>(`/api/v1/students/${encodeURIComponent(id)}${suffix}`);
+}
+
+export async function deactivateStudent(
+  id: string,
+  schoolId?: string | null,
+): Promise<StudentResponse> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<StudentResponse>(
+    `/api/v1/students/${encodeURIComponent(id)}/deactivate${suffix}`,
+    { method: "POST" },
+  );
+}
+
+export async function reactivateStudent(
+  id: string,
+  schoolId?: string | null,
+): Promise<StudentResponse> {
+  const qs = toSearch(schoolParams(schoolId));
+  const suffix = qs ? `?${qs}` : "";
+  return apiRequest<StudentResponse>(
+    `/api/v1/students/${encodeURIComponent(id)}/reactivate${suffix}`,
+    { method: "POST" },
+  );
 }
 
 /** Enfants liés au parent connecté (`Student.guardians`). */
