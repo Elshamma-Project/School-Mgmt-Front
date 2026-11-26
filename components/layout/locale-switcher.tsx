@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils/cn";
 
 type LocaleSwitcherProps = {
   className?: string;
+  tone?: "default" | "onDark";
 };
 
-export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
+export function LocaleSwitcher({ className, tone = "default" }: LocaleSwitcherProps) {
   const t = useTranslations("common");
   const locale = useLocale() as AppLocale;
   const router = useRouter();
@@ -19,6 +20,7 @@ export function LocaleSwitcher({ className }: LocaleSwitcherProps) {
   return (
     <SegmentedControl
       className={cn("w-full", className)}
+      tone={tone}
       ariaLabel={t("language")}
       value={locale}
       options={routing.locales.map((code) => ({

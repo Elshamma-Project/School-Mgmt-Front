@@ -26,18 +26,50 @@ function applyThemeClass(theme: AppTheme) {
   syncThemeCookie(theme);
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Transition fluide jour ↔ nuit quand le navigateur le permet. */
+function withThemeTransition(apply: () => void) {
+  if (typeof document === "undefined" || prefersReducedMotion()) {
+    apply();
+    return;
+  }
+
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+  };
+
+  if (typeof doc.startViewTransition === "function") {
+    try {
+      doc.startViewTransition(apply);
+      return;
+    } catch {
+      // fallback ci-dessous
+    }
+  }
+
+  apply();
+}
+
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
       theme: "light",
       setTheme: (theme) => {
-        applyThemeClass(theme);
-        set({ theme });
+        withThemeTransition(() => {
+          applyThemeClass(theme);
+          set({ theme });
+        });
       },
       toggleTheme: () => {
         const next: AppTheme = get().theme === "dark" ? "light" : "dark";
-        applyThemeClass(next);
-        set({ theme: next });
+        withThemeTransition(() => {
+          applyThemeClass(next);
+          set({ theme: next });
+        });
       },
     }),
     {

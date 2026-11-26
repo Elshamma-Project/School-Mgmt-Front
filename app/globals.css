@@ -140,6 +140,46 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Transition douce des surfaces quand le thème change (hors View Transition). */
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition:
+      background-color var(--duration-slow) var(--ease-emphasized),
+      color var(--duration-slow) var(--ease-emphasized);
+  }
+}
+
+/* Crossfade agréable jour ↔ nuit (Chrome / Edge / Safari récents). */
+@supports (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 380ms;
+      animation-timing-function: var(--ease-emphasized);
+    }
+
+    ::view-transition-old(root) {
+      animation-name: bee-sm-theme-fade-out;
+    }
+
+    ::view-transition-new(root) {
+      animation-name: bee-sm-theme-fade-in;
+    }
+  }
+}
+
+@keyframes bee-sm-theme-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bee-sm-theme-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 a {
   color: inherit;
   text-decoration: none;

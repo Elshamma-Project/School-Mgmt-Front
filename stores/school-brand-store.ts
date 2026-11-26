@@ -119,10 +119,18 @@ export const useSchoolBrandStore = create<SchoolBrandState>((set, get) => ({
         timezone: "Africa/Douala",
         active: true,
       };
-      // Auth / branding public : nom d’école uniquement.
-      // Le logo établissement n’est chargé qu’après session (panel + documents).
-      set({ school, logoUrl: null, hydrated: true });
-      publishSchoolLogoUrl(brand.id, null);
+      set({ school, hydrated: true });
+      if (brand.hasLogo) {
+        const url = await ensureSchoolLogoUrl({
+          schoolId: brand.id,
+          hasLogo: true,
+          publicAccess: true,
+        });
+        set({ logoUrl: url });
+      } else {
+        publishSchoolLogoUrl(brand.id, null);
+        set({ logoUrl: null });
+      }
     } catch {
       set({ hydrated: true });
     } finally {
