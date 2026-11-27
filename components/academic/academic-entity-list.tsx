@@ -63,26 +63,28 @@ function RowActions({
 }) {
   const t = useTranslations("academic");
   return (
-    <div className="flex items-center justify-end gap-1" onClick={stop} onKeyDown={stop}>
-      <button
-        type="button"
-        title={t("actionEdit")}
-        aria-label={t("actionEdit")}
-        className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-secondary-label)] hover:bg-[var(--ios-fill)] hover:text-[var(--ios-label)] focus-visible:shadow-[var(--focus-ring)]"
-        onClick={onEdit}
-      >
-        <Pencil className="size-3.5 stroke-[1.75]" aria-hidden />
-      </button>
-      <button
-        type="button"
-        title={t("actionDeactivate")}
-        aria-label={t("actionDeactivate")}
-        disabled={deleteDisabled}
-        className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-secondary-label)] hover:bg-[var(--ios-danger-soft)] hover:text-[var(--ios-danger)] focus-visible:shadow-[var(--focus-ring)] disabled:opacity-40"
-        onClick={onDelete}
-      >
-        <Trash2 className="size-3.5 stroke-[1.75]" aria-hidden />
-      </button>
+    <div className="flex items-center justify-end" onClick={stop} onKeyDown={stop}>
+      <div className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-0.5 shadow-[var(--ios-shadow)]">
+        <button
+          type="button"
+          title={t("actionEdit")}
+          aria-label={t("actionEdit")}
+          className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-secondary-label)] hover:bg-[var(--ios-fill)] hover:text-[var(--ios-label)] focus-visible:shadow-[var(--focus-ring)]"
+          onClick={onEdit}
+        >
+          <Pencil className="size-3.5 stroke-[1.75]" aria-hidden />
+        </button>
+        <button
+          type="button"
+          title={t("actionDeactivate")}
+          aria-label={t("actionDeactivate")}
+          disabled={deleteDisabled}
+          className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-danger)] hover:bg-[var(--ios-danger-soft)] focus-visible:shadow-[var(--focus-ring)] disabled:opacity-40"
+          onClick={onDelete}
+        >
+          <Trash2 className="size-3.5 stroke-[1.75]" aria-hidden />
+        </button>
+      </div>
     </div>
   );
 }

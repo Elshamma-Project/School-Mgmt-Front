@@ -19,7 +19,11 @@ import {
 import { notify } from "@/lib/ui/notify";
 import { ApiError, isAuthFailure } from "@/types/api";
 
-type TargetKey = "ENROLLMENT" | "PENALTY" | `INSTALLMENT:${number}`;
+type TargetKey =
+  | "ENROLLMENT"
+  | "PENALTY"
+  | `INSTALLMENT:${number}`
+  | `EXTRA:${number}`;
 
 type StudentFeePaymentDialogProps = {
   open: boolean;
@@ -49,12 +53,17 @@ function remainingDue(account: StudentFeeAccountResponse, target: TargetKey): nu
     );
   }
   const index = Number(target.split(":")[1]);
+  if (target.startsWith("EXTRA:")) {
+    const extra = (account.extraFees ?? []).find((i) => i.index === index);
+    if (!extra) return 0;
+    return Math.max(0, toNumber(extra.amount) - toNumber(extra.paidAmount));
+  }
   const inst = account.installments.find((i) => i.index === index);
   if (!inst) return 0;
   return Math.max(0, toNumber(inst.amount) - toNumber(inst.paidAmount));
 }
 
-/** Q-68 / Q-80 : prochaine cible — inscription → tranches → pénalités. */
+/** Q-68 / Q-80 / Q-81 : inscription → tranches → extras → pénalités. */
 function nextPayableTarget(account: StudentFeeAccountResponse): TargetKey | null {
   const enrollmentRemaining = remainingDue(account, "ENROLLMENT");
   if (account.enrollmentFeeDue != null && enrollmentRemaining > 0) {
@@ -62,6 +71,10 @@ function nextPayableTarget(account: StudentFeeAccountResponse): TargetKey | null
   }
   for (const inst of [...account.installments].sort((a, b) => a.index - b.index)) {
     const key = `INSTALLMENT:${inst.index}` as TargetKey;
+    if (remainingDue(account, key) > 0) return key;
+  }
+  for (const extra of [...(account.extraFees ?? [])].sort((a, b) => a.index - b.index)) {
+    const key = `EXTRA:${extra.index}` as TargetKey;
     if (remainingDue(account, key) > 0) return key;
   }
   if (remainingDue(account, "PENALTY") > 0) {
@@ -105,14 +118,23 @@ export function StudentFeePaymentDialog({
       return [] as Array<{ value: TargetKey; label: string; remaining: number }>;
     }
     const remaining = remainingDue(account, nextTarget);
-    const label =
-      nextTarget === "ENROLLMENT"
-        ? t("detail.feeEnrollment")
-        : nextTarget === "PENALTY"
-          ? t("detail.feePenalty")
-          : t("detail.feeInstallment", {
-              index: Number(nextTarget.split(":")[1]),
-            });
+    let label: string;
+    if (nextTarget === "ENROLLMENT") {
+      label = t("detail.feeEnrollment");
+    } else if (nextTarget === "PENALTY") {
+      label = t("detail.feePenalty");
+    } else if (nextTarget.startsWith("EXTRA:")) {
+      const index = Number(nextTarget.split(":")[1]);
+      const extra = (account.extraFees ?? []).find((e) => e.index === index);
+      label =
+        extra?.labelFr?.trim() ||
+        extra?.code ||
+        t("detail.feeExtra", { index });
+    } else {
+      label = t("detail.feeInstallment", {
+        index: Number(nextTarget.split(":")[1]),
+      });
+    }
     return [{ value: nextTarget, label, remaining }];
   }, [account, nextTarget, t]);
 
@@ -179,7 +201,9 @@ export function StudentFeePaymentDialog({
         ? "ENROLLMENT"
         : target === "PENALTY"
           ? "PENALTY"
-          : "INSTALLMENT";
+          : target.startsWith("EXTRA:")
+            ? "EXTRA"
+            : "INSTALLMENT";
     const installmentIndex =
       target === "ENROLLMENT" || target === "PENALTY"
         ? null

@@ -367,7 +367,7 @@ export function LoginForm({ schoolId: schoolIdFromServer }: LoginFormProps) {
             <div className="flex justify-end -mt-1">
               <Link
                 href="/forgot-password"
-                className="pressable text-[var(--text-footnote)] font-medium text-[var(--ios-blue)] hover:underline"
+                className="pressable rounded-[var(--radius-xs)] text-[var(--text-footnote)] font-medium text-[var(--ios-blue)] underline underline-offset-2 transition-[color,background-color,filter] duration-[var(--duration-fast)] hover:brightness-110 active:bg-[color-mix(in_srgb,var(--ios-blue)_14%,transparent)] active:text-[var(--ios-blue-pressed)] active:brightness-125"
                 tabIndex={submitting ? -1 : 0}
               >
                 {t("forgotPasswordLink")}

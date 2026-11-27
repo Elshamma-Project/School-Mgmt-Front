@@ -18,7 +18,10 @@ export function Field({ id, label, hint, error, children, className }: FieldProp
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-[var(--text-footnote)] text-[var(--ios-danger)]" role="alert">
+        <p
+          className="mt-1.5 text-[var(--text-footnote)] font-medium text-[#ff3b30] dark:text-[#ff453a]"
+          role="alert"
+        >
           {error}
         </p>
       ) : hint ? (

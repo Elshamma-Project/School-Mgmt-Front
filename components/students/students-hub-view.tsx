@@ -532,7 +532,7 @@ export function StudentsHubView() {
               type="button"
               title={t("actionDeactivate")}
               aria-label={t("actionDeactivate")}
-              className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-secondary-label)] hover:bg-[var(--ios-danger-soft)] hover:text-[var(--ios-danger)] focus-visible:shadow-[var(--focus-ring)]"
+              className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-danger)] hover:bg-[var(--ios-danger-soft)] focus-visible:shadow-[var(--focus-ring)]"
               onClick={() => setPending({ student, kind: "deactivate" })}
             >
               <PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />

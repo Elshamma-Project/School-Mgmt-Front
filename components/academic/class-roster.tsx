@@ -562,29 +562,31 @@ export function ClassRoster({
     if (!canManage) return null;
     const enrolled = row.status === "ENROLLED";
     return (
-      <div className="flex shrink-0 justify-end gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          leadingIcon={<Pencil className="size-3.5" aria-hidden />}
-          onClick={() => openEdit(row)}
-          aria-label={t("actionEdit")}
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          leadingIcon={
-            enrolled ? (
-              <PowerOff className="size-3.5" aria-hidden />
-            ) : (
-              <Power className="size-3.5" aria-hidden />
-            )
-          }
-          onClick={() => setPendingToggle(row)}
-          aria-label={enrolled ? t("actionDeactivate") : t("actionReactivate")}
-        />
+      <div className="flex shrink-0 justify-end">
+        <div className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-0.5 shadow-[var(--ios-shadow)]">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            leadingIcon={<Pencil className="size-3.5" aria-hidden />}
+            onClick={() => openEdit(row)}
+            aria-label={t("actionEdit")}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant={enrolled ? "ghostDestructive" : "ghost"}
+            leadingIcon={
+              enrolled ? (
+                <PowerOff className="size-3.5" aria-hidden />
+              ) : (
+                <Power className="size-3.5" aria-hidden />
+              )
+            }
+            onClick={() => setPendingToggle(row)}
+            aria-label={enrolled ? t("actionDeactivate") : t("actionReactivate")}
+          />
+        </div>
       </div>
     );
   }

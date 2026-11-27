@@ -16,7 +16,7 @@ export default async function LoginPage() {
       <Suspense fallback={null}>
         <SessionRestorer />
       </Suspense>
-      <h2 className="mb-5 text-[var(--text-title2)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
+      <h2 className="mb-5 text-center text-[var(--text-title2)] font-semibold tracking-[-0.02em] text-[var(--ios-label)]">
         {t("loginTitle")}
       </h2>
       <LoginForm schoolId={schoolId} />

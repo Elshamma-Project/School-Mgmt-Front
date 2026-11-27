@@ -310,29 +310,31 @@ export function ClassSubjectAssignments({
   function RowActions({ row }: { row: ClassSubjectResponse }) {
     if (!canManage) return null;
     return (
-      <div className="flex shrink-0 justify-end gap-1.5">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          leadingIcon={<Pencil className="size-3.5" aria-hidden />}
-          onClick={() => openEdit(row)}
-          aria-label={t("actionEdit")}
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          leadingIcon={
-            row.active ? (
-              <PowerOff className="size-3.5" aria-hidden />
-            ) : (
-              <Power className="size-3.5" aria-hidden />
-            )
-          }
-          onClick={() => setPendingToggle(row)}
-          aria-label={row.active ? t("actionDeactivate") : t("actionReactivate")}
-        />
+      <div className="flex shrink-0 justify-end">
+        <div className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-0.5 shadow-[var(--ios-shadow)]">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            leadingIcon={<Pencil className="size-3.5" aria-hidden />}
+            onClick={() => openEdit(row)}
+            aria-label={t("actionEdit")}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant={row.active ? "ghostDestructive" : "ghost"}
+            leadingIcon={
+              row.active ? (
+                <PowerOff className="size-3.5" aria-hidden />
+              ) : (
+                <Power className="size-3.5" aria-hidden />
+              )
+            }
+            onClick={() => setPendingToggle(row)}
+            aria-label={row.active ? t("actionDeactivate") : t("actionReactivate")}
+          />
+        </div>
       </div>
     );
   }

@@ -71,8 +71,13 @@ import {
   type SubjectGroupResponse,
   type SubjectResponse,
 } from "@/lib/api/academic";
+import {
+  getGradingScheme,
+  listGradingSchemes,
+  type GradingSchemeResponse,
+} from "@/lib/api/grading";
 import { listEnrollments } from "@/lib/api/student";
-import { listStaff, type StaffResponse } from "@/lib/api/staff";
+import { getStaff, listStaff, type StaffResponse } from "@/lib/api/staff";
 import { userHasCapability } from "@/lib/auth/permissions";
 import { getRoleHomePath } from "@/lib/auth/workspaces";
 import { notify } from "@/lib/ui/notify";
@@ -159,6 +164,8 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
   const [rooms, setRooms] = useState<RoomResponse[]>([]);
   const [teachers, setTeachers] = useState<StaffResponse[]>([]);
   const [mainTeacherName, setMainTeacherName] = useState<string | null>(null);
+  const [gradingSchemes, setGradingSchemes] = useState<GradingSchemeResponse[]>([]);
+  const [gradingSchemeLabel, setGradingSchemeLabel] = useState<string | null>(null);
   const [yearLabel, setYearLabel] = useState<string | null>(null);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [classStatsLoading, setClassStatsLoading] = useState(false);
@@ -302,13 +309,38 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
     [schoolId],
   );
 
+  const resolveSchemeLabel = useCallback(
+    async (
+      schemeId: string | null | undefined,
+      schemes: GradingSchemeResponse[],
+    ): Promise<string | null> => {
+      const id = schemeId?.trim();
+      if (!id) return null;
+      const found = schemes.find((s) => s.id === id);
+      if (found) {
+        return `${localizedLabel(found.name, locale)} (${found.code})`;
+      }
+      try {
+        const scheme = await getGradingScheme(id, schoolId);
+        return `${localizedLabel(scheme.name, locale)} (${scheme.code})`;
+      } catch {
+        return null;
+      }
+    },
+    [locale, schoolId],
+  );
+
   const loadRelated = useCallback(
     async (next: Entity) => {
       setRelatedLoading(true);
       setRelatedClasses([]);
       setHomeRoom(null);
       setMainTeacherName(null);
+      setGradingSchemeLabel(null);
       setYearLabel(null);
+      if (next.kind !== "classes" && next.kind !== "levels") {
+        setGradingSchemes([]);
+      }
       if (next.kind !== "classes") {
         setClassStats({ students: 0, subjects: 0, teachers: 0 });
       }
@@ -317,6 +349,21 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
         const current =
           years.content.find((y) => y.current) ?? years.content.find((y) => y.status === "ACTIVE");
         if (current) setYearLabel(current.label);
+
+        if (next.kind === "levels" || next.kind === "classes") {
+          try {
+            const schemes = await listGradingSchemes(schoolId);
+            setGradingSchemes(schemes);
+            const schemeId =
+              next.kind === "levels"
+                ? next.data.defaultGradingSchemeId
+                : next.data.gradingSchemeId;
+            setGradingSchemeLabel(await resolveSchemeLabel(schemeId, schemes));
+          } catch {
+            setGradingSchemes([]);
+            setGradingSchemeLabel(null);
+          }
+        }
 
         if (next.kind === "levels" && current) {
           const classes = await listClasses({
@@ -370,7 +417,16 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
           }
           if (next.data.mainTeacherId) {
             const teacher = staffPage.content.find((s) => s.id === next.data.mainTeacherId);
-            setMainTeacherName(teacher?.fullName ?? next.data.mainTeacherId);
+            if (teacher) {
+              setMainTeacherName(teacher.fullName);
+            } else {
+              try {
+                const fetched = await getStaff(next.data.mainTeacherId, schoolId);
+                setMainTeacherName(fetched.fullName);
+              } catch {
+                setMainTeacherName(null);
+              }
+            }
           }
           if (current && current.id !== next.data.academicYearId) {
             const match = years.content.find((y) => y.id === next.data.academicYearId);
@@ -386,7 +442,7 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
         setRelatedLoading(false);
       }
     },
-    [loadClassStats, schoolId],
+    [loadClassStats, resolveSchemeLabel, schoolId],
   );
 
   const load = useCallback(async () => {
@@ -720,7 +776,7 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
                     </Button>
                     <Button
                       type="button"
-                      variant={active ? "secondary" : "primary"}
+                      variant={active ? "destructive" : "primary"}
                       size="sm"
                       leadingIcon={
                         active ? (
@@ -862,7 +918,7 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
               </Button>
               <Button
                 type="button"
-                variant={active ? "secondary" : "primary"}
+                variant={active ? "destructive" : "primary"}
                 size="sm"
                 leadingIcon={
                   active ? (
@@ -966,11 +1022,18 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
                     />
                   </Field>
                   <Field id="det-scheme" label={t("fields.defaultGradingScheme")}>
-                    <Input
+                    <Select
                       id="det-scheme"
                       value={defaultGradingSchemeId}
                       onChange={(e) => setDefaultGradingSchemeId(e.target.value)}
-                    />
+                    >
+                      <option value="">{t("fields.gradingSchemeNone")}</option>
+                      {gradingSchemes.map((scheme) => (
+                        <option key={scheme.id} value={scheme.id}>
+                          {localizedLabel(scheme.name, locale)} ({scheme.code})
+                        </option>
+                      ))}
+                    </Select>
                   </Field>
                 </div>
               </>
@@ -1036,11 +1099,18 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
                   </Field>
                 </div>
                 <Field id="det-gs" label={t("fields.gradingScheme")}>
-                  <Input
+                  <Select
                     id="det-gs"
                     value={gradingSchemeId}
                     onChange={(e) => setGradingSchemeId(e.target.value)}
-                  />
+                  >
+                    <option value="">{t("fields.gradingSchemeNone")}</option>
+                    {gradingSchemes.map((scheme) => (
+                      <option key={scheme.id} value={scheme.id}>
+                        {localizedLabel(scheme.name, locale)} ({scheme.code})
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               </>
             ) : null}
@@ -1337,7 +1407,7 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
                   <GroupedListItem>
                     <DetailRow
                       label={t("fields.defaultGradingScheme")}
-                      value={dash(entity.data.defaultGradingSchemeId)}
+                      value={dash(gradingSchemeLabel)}
                       stacked
                     />
                   </GroupedListItem>
@@ -1475,7 +1545,7 @@ export function AcademicDetailView({ tab, slug }: AcademicDetailViewProps) {
                   <GroupedListItem>
                     <DetailRow
                       label={t("fields.gradingScheme")}
-                      value={dash(entity.data.gradingSchemeId)}
+                      value={dash(gradingSchemeLabel)}
                       icon={<BookOpen className="size-4 stroke-[1.75]" />}
                       stacked
                     />

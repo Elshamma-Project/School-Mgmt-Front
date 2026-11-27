@@ -751,7 +751,8 @@
       "defaultGradingScheme": "Default grading scheme",
       "availableLanguages": "Available languages",
       "mainTeacher": "Form teacher",
-      "gradingScheme": "Grading scheme"
+      "gradingScheme": "Grading scheme",
+      "gradingSchemeNone": "None"
     },
     "detail": {
       "identitySection": "Identity",
@@ -1400,6 +1401,7 @@
       "feesNoSchedule": "No fee schedule or enrollment for this year.",
       "feeEnrollment": "Enrollment fee",
       "feeInstallment": "Installment {index}",
+      "feeExtra": "Extra fee {index}",
       "feePenalty": "Penalties",
       "dueOn": "Due {date}",
       "punctuality": {
@@ -2705,8 +2707,17 @@
       "schedules": "Schedules",
       "policy": "Policy"
     },
-    "schedulesSectionTitle": "Schedules by level",
-    "schedulesSectionHint": "Enrollment fee and N installments (amounts and free due dates) for the current year.",
+    "defaultsTitle": "General defaults",
+    "defaultsHint": "Set the shared template (enrollment + installments). On save, every level without a schedule is seeded automatically. Customized levels stay unchanged — use “Sync” on each one.",
+    "defaultsSave": "Save template",
+    "defaultsSaved": "General template saved.",
+    "defaultsSavedSeeded": "Template saved — {count} level(s) seeded.",
+    "defaultsSaveError": "Could not save the general template.",
+    "defaultsRequiredFirst": "Save the general template first.",
+    "syncToDefaults": "Sync to general",
+    "syncedToDefaults": "Level synced to the general template.",
+    "syncError": "Could not sync this level.",
+    "statusCustomized": "customized",
     "sectionFrancophone": "Francophone section",
     "sectionAnglophone": "Anglophone section",
     "sectionBilingual": "Bilingual levels",
@@ -2764,10 +2775,20 @@
     "installmentsTitle": "Installments",
     "addInstallment": "Add installment",
     "removeInstallment": "Remove installment",
+    "extraFeesTitle": "Extra fees (exams)",
+    "extraFeesHint": "Optional — only when the level has a national exam to bill.",
+    "extraFeesSuggestion": "Suggestion for this level: {exam}",
+    "extraFeesEmpty": "No extra fee for this level.",
+    "addExtraFee": "Add fee",
+    "removeExtraFee": "Remove this fee",
+    "extraFeeCode": "Code",
+    "extraFeeLabelFr": "Label FR",
+    "extraFeeLabelEn": "Label EN",
     "amount": "Amount",
     "dueDate": "Due date",
     "save": "Save",
     "invalidEnrollmentFee": "Invalid enrollment fee.",
-    "invalidInstallments": "Check installment amounts and dates (1 to 12)."
+    "invalidInstallments": "Check installment amounts and dates (1 to 12).",
+    "invalidExtraFees": "Check extra fees (FR/EN labels, amounts, due dates)."
   }
 }

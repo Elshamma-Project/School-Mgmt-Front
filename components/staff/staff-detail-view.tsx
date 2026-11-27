@@ -453,7 +453,7 @@ export function StaffDetailView({ type, id }: StaffDetailViewProps) {
             {member.active ? (
               <Button
                 type="button"
-                variant="secondary"
+                variant="destructive"
                 size="sm"
                 leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
                 onClick={() => setPendingKind("deactivate")}

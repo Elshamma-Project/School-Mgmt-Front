@@ -109,10 +109,10 @@ export function AuthHeroPanel({
           <AuthNightBees />
         </div>
 
-        {/* Trait vertical de séparation — jour / nuit */}
+        {/* Trait vertical — hauteur réduite, ne touche pas les bords */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 z-[2] w-px bg-[var(--ios-separator)] dark:bg-white/12"
+          className="pointer-events-none absolute top-1/2 right-0 z-[2] h-[min(420px,58%)] w-px -translate-y-1/2 bg-[var(--ios-separator)] dark:bg-white/12"
         />
 
         <motion.div

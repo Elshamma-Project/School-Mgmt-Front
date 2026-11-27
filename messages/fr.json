@@ -751,7 +751,8 @@
       "defaultGradingScheme": "Barème par défaut",
       "availableLanguages": "Langues disponibles",
       "mainTeacher": "Professeur principal",
-      "gradingScheme": "Barème de notes"
+      "gradingScheme": "Barème de notes",
+      "gradingSchemeNone": "Aucun"
     },
     "detail": {
       "identitySection": "Identité",
@@ -1400,6 +1401,7 @@
       "feesNoSchedule": "Pas de barème ou pas d’inscription pour cette année.",
       "feeEnrollment": "Inscription",
       "feeInstallment": "Tranche {index}",
+      "feeExtra": "Frais supplémentaire {index}",
       "feePenalty": "Pénalités",
       "dueOn": "Échéance {date}",
       "punctuality": {
@@ -2705,8 +2707,17 @@
       "schedules": "Barèmes",
       "policy": "Politique"
     },
-    "schedulesSectionTitle": "Barèmes par niveau",
-    "schedulesSectionHint": "Frais d’inscription et N tranches (montants et échéances libres) pour l’année courante.",
+    "defaultsTitle": "Paramètres généraux",
+    "defaultsHint": "Définissez le modèle commun (inscription + tranches). À l’enregistrement, tous les niveaux sans barème sont amorcés automatiquement. Les niveaux déjà personnalisés restent inchangés — utilisez « Synchroniser » sur chacun.",
+    "defaultsSave": "Enregistrer le modèle",
+    "defaultsSaved": "Modèle général enregistré.",
+    "defaultsSavedSeeded": "Modèle enregistré — {count} niveau(x) amorcé(s).",
+    "defaultsSaveError": "Impossible d’enregistrer le modèle général.",
+    "defaultsRequiredFirst": "Enregistrez d’abord le modèle général.",
+    "syncToDefaults": "Synchroniser au général",
+    "syncedToDefaults": "Niveau synchronisé avec le modèle général.",
+    "syncError": "Synchronisation impossible.",
+    "statusCustomized": "personnalisé",
     "sectionFrancophone": "Section francophone",
     "sectionAnglophone": "Section anglophone",
     "sectionBilingual": "Niveaux bilingues",
@@ -2764,10 +2775,20 @@
     "installmentsTitle": "Tranches",
     "addInstallment": "Ajouter une tranche",
     "removeInstallment": "Retirer la tranche",
+    "extraFeesTitle": "Frais supplémentaires (examens)",
+    "extraFeesHint": "Optionnels — uniquement si le niveau a un examen national à facturer.",
+    "extraFeesSuggestion": "Suggestion pour ce niveau : {exam}",
+    "extraFeesEmpty": "Aucun frais supplémentaire pour ce niveau.",
+    "addExtraFee": "Ajouter un frais",
+    "removeExtraFee": "Retirer ce frais",
+    "extraFeeCode": "Code",
+    "extraFeeLabelFr": "Libellé FR",
+    "extraFeeLabelEn": "Libellé EN",
     "amount": "Montant",
     "dueDate": "Échéance",
     "save": "Enregistrer",
     "invalidEnrollmentFee": "Montant d’inscription invalide.",
-    "invalidInstallments": "Vérifiez les montants et dates des tranches (1 à 12)."
+    "invalidInstallments": "Vérifiez les montants et dates des tranches (1 à 12).",
+    "invalidExtraFees": "Vérifiez les frais supplémentaires (libellés FR/EN, montants, échéances)."
   }
 }

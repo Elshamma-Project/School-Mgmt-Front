@@ -37,7 +37,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { ApiError, isAuthFailure } from "@/types/api";
 import { primaryRole } from "@/types/auth";
 
-type TargetKey = "ENROLLMENT" | `INSTALLMENT:${number}`;
+type TargetKey = "ENROLLMENT" | `INSTALLMENT:${number}` | `EXTRA:${number}`;
 
 function toNumber(value: string | number | null | undefined): number {
   if (value == null || value === "") return 0;
@@ -891,6 +891,48 @@ export function StudentsSolvencyView() {
                       </li>
                     );
                   })}
+                  {(account.extraFees ?? []).map((extra) => {
+                    const remaining = Math.max(
+                      0,
+                      toNumber(extra.amount) - toNumber(extra.paidAmount),
+                    );
+                    return (
+                      <li
+                        key={`extra-${extra.index}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--ios-fill)]/50 px-3 py-2.5"
+                      >
+                        <div>
+                          <p className="text-[13px] font-medium text-[var(--ios-label)]">
+                            {extra.labelFr?.trim() ||
+                              extra.code ||
+                              t("detail.feeExtra", { index: extra.index })}
+                          </p>
+                          <p className="text-[11px] text-[var(--ios-secondary-label)]">
+                            {tSolvency("dueOnPaid", {
+                              date: extra.dueDate,
+                              paid: formatAmount(extra.paidAmount, account.currency, locale),
+                              due: formatAmount(extra.amount, account.currency, locale),
+                            })}
+                          </p>
+                        </div>
+                        {remaining > 0 ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="bg-[#F5C518] text-[#0A1E44] hover:brightness-[1.03] active:brightness-95"
+                            onClick={() => {
+                              setPaymentTarget(`EXTRA:${extra.index}`);
+                              setPaymentOpen(true);
+                            }}
+                          >
+                            {t("detail.markPaid")}
+                          </Button>
+                        ) : (
+                          <Badge tone="success">{t("solvency.SOLVENT")}</Badge>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
 
@@ -912,9 +954,13 @@ export function StudentsSolvencyView() {
                             ? t("detail.feeEnrollment")
                             : payment.kind === "PENALTY"
                               ? t("detail.feePenalty")
-                              : t("detail.feeInstallment", {
-                                  index: payment.installmentIndex ?? 0,
-                                });
+                              : payment.kind === "EXTRA"
+                                ? t("detail.feeExtra", {
+                                    index: payment.installmentIndex ?? 0,
+                                  })
+                                : t("detail.feeInstallment", {
+                                    index: payment.installmentIndex ?? 0,
+                                  });
                         return (
                         <li
                           key={payment.id}
@@ -968,9 +1014,13 @@ export function StudentsSolvencyView() {
                                 ? t("detail.feeEnrollment")
                                 : payment.kind === "PENALTY"
                                   ? t("detail.feePenalty")
-                                  : t("detail.feeInstallment", {
-                                      index: payment.installmentIndex ?? 0,
-                                    })}
+                                  : payment.kind === "EXTRA"
+                                    ? t("detail.feeExtra", {
+                                        index: payment.installmentIndex ?? 0,
+                                      })
+                                    : t("detail.feeInstallment", {
+                                        index: payment.installmentIndex ?? 0,
+                                      })}
                               <Badge tone="neutral" className="ml-2">
                                 VOID
                               </Badge>

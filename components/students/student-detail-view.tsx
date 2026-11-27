@@ -162,7 +162,7 @@ function analyzePunctuality(
 
 function earliestPaymentAt(
   account: StudentFeeAccountResponse,
-  kind: "ENROLLMENT" | "INSTALLMENT" | "PENALTY",
+  kind: "ENROLLMENT" | "INSTALLMENT" | "EXTRA" | "PENALTY",
   installmentIndex: number | null,
 ): string | null {
   const matches = account.payments
@@ -170,7 +170,7 @@ function earliestPaymentAt(
       (p) =>
         p.status === "RECORDED" &&
         p.kind === kind &&
-        (kind === "INSTALLMENT"
+        (kind === "INSTALLMENT" || kind === "EXTRA"
           ? p.installmentIndex === installmentIndex
           : p.installmentIndex == null),
     )
@@ -333,7 +333,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
   const [feesAccessReady, setFeesAccessReady] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<
-    "ENROLLMENT" | "PENALTY" | `INSTALLMENT:${number}` | null
+    "ENROLLMENT" | "PENALTY" | `INSTALLMENT:${number}` | `EXTRA:${number}` | null
   >(null);
 
   const applyCrumbs = useCallback(
@@ -557,6 +557,19 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
           dueDate: inst.dueDate,
           paidAt,
           punctuality: analyzePunctuality(inst.dueDate, inst.settled, paidAt),
+        });
+      }
+      for (const extra of account.extraFees ?? []) {
+        const paidAt = earliestPaymentAt(account, "EXTRA", extra.index);
+        items.push({
+          key: `e-${extra.index}`,
+          label:
+            extra.labelFr?.trim() ||
+            extra.code ||
+            t("detail.feeExtra", { index: extra.index }),
+          dueDate: extra.dueDate,
+          paidAt,
+          punctuality: analyzePunctuality(extra.dueDate, extra.settled, paidAt),
         });
       }
       const penaltyAccrued = toNumber(account.penaltyTotalAccrued) ?? 0;
@@ -1213,7 +1226,9 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                                       ? "ENROLLMENT"
                                       : item.key === "penalty"
                                         ? "PENALTY"
-                                        : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
+                                        : item.key.startsWith("e-")
+                                          ? (`EXTRA:${item.key.replace("e-", "")}` as `EXTRA:${number}`)
+                                          : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
                                   );
                                   setPaymentOpen(true);
                                 }}

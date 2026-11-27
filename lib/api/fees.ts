@@ -1,3 +1,4 @@
+import { ApiError } from "@/types/api";
 import { apiRequest } from "./client";
 
 export type SolvencyStatus =
@@ -43,6 +44,15 @@ export type TuitionInstallmentDto = {
   dueDate: string;
 };
 
+export type TuitionExtraFeeDto = {
+  index: number;
+  code: string | null;
+  labelFr: string;
+  labelEn: string;
+  amount: string | number;
+  dueDate: string;
+};
+
 export type TuitionScheduleResponse = {
   id: string;
   schoolId: string;
@@ -51,6 +61,7 @@ export type TuitionScheduleResponse = {
   levelLabel: string;
   enrollmentFee: string | number;
   installments: TuitionInstallmentDto[];
+  extraFees?: TuitionExtraFeeDto[];
   currency: string;
   active: boolean;
 };
@@ -64,9 +75,79 @@ export type UpsertTuitionSchedulePayload = {
     amount: number;
     dueDate: string;
   }>;
+  extraFees?: Array<{
+    index: number;
+    code?: string | null;
+    labelFr: string;
+    labelEn: string;
+    amount: number;
+    dueDate: string;
+  }>;
   currency?: string;
   schoolId?: string | null;
 };
+
+/** Suggestion UI (Q-81) — jamais imposée ; codes de niveau FR/EN Cameroun. */
+export function suggestedExamFee(levelCode: string): {
+  code: string;
+  labelFr: string;
+  labelEn: string;
+} | null {
+  const code = levelCode
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (
+    code === "3EME" ||
+    code === "3E" ||
+    code === "TROISIEME" ||
+    code.startsWith("3EME")
+  ) {
+    return { code: "BEPC", labelFr: "Frais BEPC", labelEn: "BEPC exam fee" };
+  }
+  if (
+    code === "1ERE" ||
+    code === "1RE" ||
+    code === "PREMIERE" ||
+    code.startsWith("1ERE")
+  ) {
+    return {
+      code: "PROBATOIRE",
+      labelFr: "Frais Probatoire",
+      labelEn: "Probatoire exam fee",
+    };
+  }
+  if (
+    code === "TLE" ||
+    code === "TERMINALE" ||
+    code === "TERM" ||
+    code.startsWith("TERMINALE") ||
+    code.startsWith("TLE")
+  ) {
+    return { code: "BAC", labelFr: "Frais BAC", labelEn: "BAC exam fee" };
+  }
+  if (code === "FORM5" || code === "F5" || code.includes("FORM5")) {
+    return {
+      code: "GCE_OL",
+      labelFr: "Frais GCE Ordinary Level",
+      labelEn: "GCE Ordinary Level fee",
+    };
+  }
+  if (
+    code === "UPPERSIXTH" ||
+    code === "U6" ||
+    code.includes("UPPERSIXTH") ||
+    code.includes("UPPER6")
+  ) {
+    return {
+      code: "GCE_AL",
+      labelFr: "Frais GCE Advanced Level",
+      labelEn: "GCE Advanced Level fee",
+    };
+  }
+  return null;
+}
 
 export async function listTuitionSchedules(options: {
   academicYearId: string;
@@ -84,6 +165,71 @@ export async function upsertTuitionSchedule(
   return apiRequest<TuitionScheduleResponse>("/api/v1/fees/schedules", {
     method: "PUT",
     body: JSON.stringify(payload),
+  });
+}
+
+export type TuitionScheduleDefaultsResponse = {
+  id: string;
+  schoolId: string;
+  academicYearId: string;
+  enrollmentFee: string | number;
+  installments: TuitionInstallmentDto[];
+  currency: string;
+  seededLevelIds?: string[];
+};
+
+export type UpsertTuitionScheduleDefaultsPayload = {
+  academicYearId: string;
+  enrollmentFee: number;
+  installments: Array<{
+    index: number;
+    amount: number;
+    dueDate: string;
+  }>;
+  currency?: string;
+  /** Niveaux sans barème à amorcer automatiquement. */
+  seedLevelIds?: string[];
+  schoolId?: string | null;
+};
+
+export async function getTuitionScheduleDefaults(options: {
+  academicYearId: string;
+  schoolId?: string | null;
+}): Promise<TuitionScheduleDefaultsResponse | null> {
+  const qs = new URLSearchParams();
+  qs.set("academicYearId", options.academicYearId);
+  if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
+  try {
+    return await apiRequest<TuitionScheduleDefaultsResponse>(
+      `/api/v1/fees/schedule-defaults?${qs}`,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function upsertTuitionScheduleDefaults(
+  payload: UpsertTuitionScheduleDefaultsPayload,
+): Promise<TuitionScheduleDefaultsResponse> {
+  return apiRequest<TuitionScheduleDefaultsResponse>("/api/v1/fees/schedule-defaults", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function syncLevelScheduleFromDefaults(options: {
+  academicYearId: string;
+  levelId: string;
+  schoolId?: string | null;
+}): Promise<TuitionScheduleResponse> {
+  return apiRequest<TuitionScheduleResponse>("/api/v1/fees/schedules/sync-defaults", {
+    method: "POST",
+    body: JSON.stringify({
+      academicYearId: options.academicYearId,
+      levelId: options.levelId,
+      schoolId: options.schoolId ?? undefined,
+    }),
   });
 }
 
@@ -178,12 +324,23 @@ export async function getFeesDashboardSummary(options: {
   return apiRequest<FeesDashboardSummary>(`/api/v1/fees/dashboard-summary?${qs}`);
 }
 
-export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT" | "PENALTY";
+export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT" | "EXTRA" | "PENALTY";
 export type FeePaymentMethod = "CASH" | "MOBILE_MONEY" | "BANK_TRANSFER" | "OTHER";
 export type FeePaymentStatus = "RECORDED" | "VOID";
 
 export type InstallmentSolvencyDto = {
   index: number;
+  amount: string | number;
+  dueDate: string;
+  paidAmount: string | number;
+  settled: boolean;
+};
+
+export type ExtraFeeSolvencyDto = {
+  index: number;
+  code: string | null;
+  labelFr: string;
+  labelEn: string;
   amount: string | number;
   dueDate: string;
   paidAmount: string | number;
@@ -223,6 +380,7 @@ export type StudentFeeAccountResponse = {
   enrollmentFeeDue: string | number | null;
   enrollmentFeePaid: string | number | null;
   installments: InstallmentSolvencyDto[];
+  extraFees?: ExtraFeeSolvencyDto[];
   payments: FeePaymentResponse[];
   /** Q-76 — écritures annulées (hors calcul solvabilité). */
   voidedPayments?: FeePaymentResponse[];
