@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Plus, Trash2, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -201,7 +201,19 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
 
   const yearStart = year?.startDate ?? "";
 
-  const sortedLevels = useMemo(() => levels, [levels]);
+  const { francophoneLevels, anglophoneLevels, bilingualLevels, showTwoColumns } =
+    useMemo(() => {
+      const fr = levels.filter((l) => l.section === "FRANCOPHONE");
+      const en = levels.filter((l) => l.section === "ANGLOPHONE");
+      const bi = levels.filter((l) => l.section === "BILINGUAL");
+      // Tenant bilingue = au moins un niveau FR et un niveau EN actifs.
+      return {
+        francophoneLevels: fr,
+        anglophoneLevels: en,
+        bilingualLevels: bi,
+        showTwoColumns: fr.length > 0 && en.length > 0,
+      };
+    }, [levels]);
 
   function updateDraft(levelId: string, patch: Partial<LevelDraft>) {
     setDrafts((prev) => {
@@ -305,6 +317,182 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
     }
   }
 
+  function renderLevelCard(level: LevelResponse) {
+    const draft = drafts[level.id];
+    if (!draft || !year) return null;
+    const hasSchedule = Boolean(schedulesByLevel[level.id]);
+    const expanded = expandedId === level.id;
+    const label = localizedLabel(level.name, locale).trim() || level.code;
+    const locked = Boolean(year.locked);
+
+    return (
+      <li
+        key={level.id}
+        className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]"
+      >
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[var(--ios-fill)]/40"
+          onClick={() =>
+            setExpandedId((prev) => (prev === level.id ? null : level.id))
+          }
+        >
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-semibold text-[var(--ios-label)]">
+              {label}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[var(--ios-secondary-label)]">
+              {level.code}
+              {" · "}
+              {hasSchedule ? t("statusConfigured") : t("statusMissing")}
+              {draft.dirty ? ` · ${t("statusDirty")}` : ""}
+            </p>
+          </div>
+          <span className="shrink-0 text-[12px] font-semibold text-[var(--ios-blue)]">
+            {expanded ? t("collapse") : hasSchedule ? t("edit") : t("create")}
+          </span>
+        </button>
+
+        {expanded ? (
+          <div className="space-y-4 border-t border-[var(--ios-separator)]/55 px-4 py-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] text-[var(--ios-secondary-label)]">
+                  {t("enrollmentFee")}
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={draft.enrollmentFee}
+                  disabled={locked}
+                  onChange={(e) =>
+                    updateDraft(level.id, { enrollmentFee: e.target.value })
+                  }
+                  className="h-[var(--control-height-md)] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-3 text-[13px] text-[var(--ios-label)] outline-none focus-visible:shadow-[var(--focus-ring)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] text-[var(--ios-secondary-label)]">
+                  {t("currency")}
+                </span>
+                <input
+                  type="text"
+                  value={draft.currency}
+                  disabled={locked}
+                  onChange={(e) =>
+                    updateDraft(level.id, { currency: e.target.value })
+                  }
+                  className="h-[var(--control-height-md)] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-3 text-[13px] text-[var(--ios-label)] outline-none focus-visible:shadow-[var(--focus-ring)]"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12px] font-semibold text-[var(--ios-label)]">
+                  {t("installmentsTitle")}
+                </p>
+                {!locked && draft.installments.length < 12 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    leadingIcon={<Plus className="size-3.5" aria-hidden />}
+                    onClick={() => addInstallment(level.id)}
+                  >
+                    {t("addInstallment")}
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[320px] text-left text-[12px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wide text-[var(--ios-secondary-label)]">
+                      <th className="pb-2 pr-2 font-medium">#</th>
+                      <th className="pb-2 pr-2 font-medium">{t("amount")}</th>
+                      <th className="pb-2 pr-2 font-medium">{t("dueDate")}</th>
+                      <th className="pb-2 font-medium" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draft.installments.map((inst) => (
+                      <tr key={inst.index} className="align-middle">
+                        <td className="py-1.5 pr-2 font-medium text-[var(--ios-label)]">
+                          {inst.index}
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={inst.amount}
+                            disabled={locked}
+                            onChange={(e) => {
+                              const next = draft.installments.map((row) =>
+                                row.index === inst.index
+                                  ? { ...row, amount: e.target.value }
+                                  : row,
+                              );
+                              setInstallments(level.id, next);
+                            }}
+                            className="h-9 w-full min-w-[88px] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-2 text-[13px] outline-none focus-visible:shadow-[var(--focus-ring)]"
+                          />
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          <input
+                            type="date"
+                            value={inst.dueDate}
+                            disabled={locked}
+                            onChange={(e) => {
+                              const next = draft.installments.map((row) =>
+                                row.index === inst.index
+                                  ? { ...row, dueDate: e.target.value }
+                                  : row,
+                              );
+                              setInstallments(level.id, next);
+                            }}
+                            className="h-9 w-full min-w-[130px] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-2 text-[13px] outline-none focus-visible:shadow-[var(--focus-ring)]"
+                          />
+                        </td>
+                        <td className="py-1.5 text-right">
+                          {!locked && draft.installments.length > 1 ? (
+                            <button
+                              type="button"
+                              aria-label={t("removeInstallment")}
+                              className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-danger)] hover:bg-[var(--ios-danger-soft)]"
+                              onClick={() =>
+                                removeInstallment(level.id, inst.index)
+                              }
+                            >
+                              <Trash2 className="size-3.5 stroke-[1.75]" />
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {!locked ? (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  loading={draft.saving}
+                  disabled={!draft.dirty || draft.saving}
+                  onClick={() => void saveLevel(level.id)}
+                >
+                  {t("save")}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </li>
+    );
+  }
+
   if (!authReady || bootLoading) {
     return (
       <div className="px-1 py-2">
@@ -358,190 +546,58 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
           description={t("yearHint")}
           icon={<Wallet className="size-9 stroke-[1.5]" aria-hidden />}
         />
-      ) : sortedLevels.length === 0 ? (
+      ) : levels.length === 0 ? (
         <EmptyState
           title={t("noLevelsTitle")}
           description={t("noLevelsDescription")}
           icon={<Wallet className="size-9 stroke-[1.5]" aria-hidden />}
         />
+      ) : showTwoColumns ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+            <LevelColumn
+              title={t("sectionFrancophone")}
+              levels={francophoneLevels}
+              emptyHint={t("sectionEmpty")}
+              renderLevel={renderLevelCard}
+            />
+            <LevelColumn
+              title={t("sectionAnglophone")}
+              levels={anglophoneLevels}
+              emptyHint={t("sectionEmpty")}
+              renderLevel={renderLevelCard}
+            />
+          </div>
+          {bilingualLevels.length > 0 ? (
+            <LevelColumn
+              title={t("sectionBilingual")}
+              levels={bilingualLevels}
+              emptyHint={t("sectionEmpty")}
+              renderLevel={renderLevelCard}
+            />
+          ) : null}
+        </div>
       ) : (
-        <ul className="space-y-3">
-          {sortedLevels.map((level) => {
-            const draft = drafts[level.id];
-            if (!draft) return null;
-            const hasSchedule = Boolean(schedulesByLevel[level.id]);
-            const expanded = expandedId === level.id;
-            const label =
-              localizedLabel(level.name, locale).trim() || level.code;
-
-            return (
-              <li
-                key={level.id}
-                className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]"
-              >
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[var(--ios-fill)]/40"
-                  onClick={() =>
-                    setExpandedId((prev) => (prev === level.id ? null : level.id))
-                  }
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold text-[var(--ios-label)]">
-                      {label}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-[var(--ios-secondary-label)]">
-                      {level.code}
-                      {" · "}
-                      {hasSchedule ? t("statusConfigured") : t("statusMissing")}
-                      {draft.dirty ? ` · ${t("statusDirty")}` : ""}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[12px] font-semibold text-[var(--ios-blue)]">
-                    {expanded ? t("collapse") : hasSchedule ? t("edit") : t("create")}
-                  </span>
-                </button>
-
-                {expanded ? (
-                  <div className="space-y-4 border-t border-[var(--ios-separator)]/55 px-4 py-4">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-[var(--ios-secondary-label)]">
-                          {t("enrollmentFee")}
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={draft.enrollmentFee}
-                          disabled={Boolean(year.locked)}
-                          onChange={(e) =>
-                            updateDraft(level.id, { enrollmentFee: e.target.value })
-                          }
-                          className="h-[var(--control-height-md)] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-3 text-[13px] text-[var(--ios-label)] outline-none focus-visible:shadow-[var(--focus-ring)]"
-                        />
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-[var(--ios-secondary-label)]">
-                          {t("currency")}
-                        </span>
-                        <input
-                          type="text"
-                          value={draft.currency}
-                          disabled={Boolean(year.locked)}
-                          onChange={(e) =>
-                            updateDraft(level.id, { currency: e.target.value })
-                          }
-                          className="h-[var(--control-height-md)] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-3 text-[13px] text-[var(--ios-label)] outline-none focus-visible:shadow-[var(--focus-ring)]"
-                        />
-                      </label>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[12px] font-semibold text-[var(--ios-label)]">
-                          {t("installmentsTitle")}
-                        </p>
-                        {!year.locked && draft.installments.length < 12 ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            leadingIcon={<Plus className="size-3.5" aria-hidden />}
-                            onClick={() => addInstallment(level.id)}
-                          >
-                            {t("addInstallment")}
-                          </Button>
-                        ) : null}
-                      </div>
-
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[420px] text-left text-[12px]">
-                          <thead>
-                            <tr className="text-[11px] uppercase tracking-wide text-[var(--ios-secondary-label)]">
-                              <th className="pb-2 pr-2 font-medium">#</th>
-                              <th className="pb-2 pr-2 font-medium">{t("amount")}</th>
-                              <th className="pb-2 pr-2 font-medium">{t("dueDate")}</th>
-                              <th className="pb-2 font-medium" />
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {draft.installments.map((inst) => (
-                              <tr key={inst.index} className="align-middle">
-                                <td className="py-1.5 pr-2 font-medium text-[var(--ios-label)]">
-                                  {inst.index}
-                                </td>
-                                <td className="py-1.5 pr-2">
-                                  <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={inst.amount}
-                                    disabled={Boolean(year.locked)}
-                                    onChange={(e) => {
-                                      const next = draft.installments.map((row) =>
-                                        row.index === inst.index
-                                          ? { ...row, amount: e.target.value }
-                                          : row,
-                                      );
-                                      setInstallments(level.id, next);
-                                    }}
-                                    className="h-9 w-full min-w-[100px] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-2 text-[13px] outline-none focus-visible:shadow-[var(--focus-ring)]"
-                                  />
-                                </td>
-                                <td className="py-1.5 pr-2">
-                                  <input
-                                    type="date"
-                                    value={inst.dueDate}
-                                    disabled={Boolean(year.locked)}
-                                    onChange={(e) => {
-                                      const next = draft.installments.map((row) =>
-                                        row.index === inst.index
-                                          ? { ...row, dueDate: e.target.value }
-                                          : row,
-                                      );
-                                      setInstallments(level.id, next);
-                                    }}
-                                    className="h-9 w-full min-w-[140px] rounded-[var(--radius-sm)] border border-[var(--ios-separator)] bg-[var(--ios-card)] px-2 text-[13px] outline-none focus-visible:shadow-[var(--focus-ring)]"
-                                  />
-                                </td>
-                                <td className="py-1.5 text-right">
-                                  {!year.locked && draft.installments.length > 1 ? (
-                                    <button
-                                      type="button"
-                                      aria-label={t("removeInstallment")}
-                                      className="pressable inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--ios-danger)] hover:bg-[var(--ios-danger-soft)]"
-                                      onClick={() =>
-                                        removeInstallment(level.id, inst.index)
-                                      }
-                                    >
-                                      <Trash2 className="size-3.5 stroke-[1.75]" />
-                                    </button>
-                                  ) : null}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {!year.locked ? (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          loading={draft.saving}
-                          disabled={!draft.dirty || draft.saving}
-                          onClick={() => void saveLevel(level.id)}
-                        >
-                          {t("save")}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+        <LevelColumn
+          title={
+            francophoneLevels.length > 0
+              ? t("sectionFrancophone")
+              : anglophoneLevels.length > 0
+                ? t("sectionAnglophone")
+                : bilingualLevels.length > 0
+                  ? t("sectionBilingual")
+                  : null
+          }
+          levels={
+            francophoneLevels.length > 0
+              ? [...francophoneLevels, ...bilingualLevels]
+              : anglophoneLevels.length > 0
+                ? [...anglophoneLevels, ...bilingualLevels]
+                : bilingualLevels
+          }
+          emptyHint={t("sectionEmpty")}
+          renderLevel={renderLevelCard}
+        />
       )}
       </section>
 
@@ -553,6 +609,35 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
           {t("comingSoonHint")}
         </p>
       </section>
+    </div>
+  );
+}
+
+function LevelColumn({
+  title,
+  levels,
+  emptyHint,
+  renderLevel,
+}: {
+  title: string | null;
+  levels: LevelResponse[];
+  emptyHint: string;
+  renderLevel: (level: LevelResponse) => ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-2.5">
+      {title ? (
+        <h3 className="text-[12px] font-semibold tracking-[-0.01em] text-[var(--ios-label)]">
+          {title}
+        </h3>
+      ) : null}
+      {levels.length === 0 ? (
+        <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--ios-separator)]/70 px-3 py-6 text-center text-[12px] text-[var(--ios-tertiary-label)]">
+          {emptyHint}
+        </p>
+      ) : (
+        <ul className="space-y-3">{levels.map((level) => renderLevel(level))}</ul>
+      )}
     </div>
   );
 }

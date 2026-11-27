@@ -19,7 +19,7 @@ import {
 import { notify } from "@/lib/ui/notify";
 import { ApiError, isAuthFailure } from "@/types/api";
 
-type TargetKey = "ENROLLMENT" | `INSTALLMENT:${number}`;
+type TargetKey = "ENROLLMENT" | "PENALTY" | `INSTALLMENT:${number}`;
 
 type StudentFeePaymentDialogProps = {
   open: boolean;
@@ -42,13 +42,19 @@ function remainingDue(account: StudentFeeAccountResponse, target: TargetKey): nu
   if (target === "ENROLLMENT") {
     return Math.max(0, toNumber(account.enrollmentFeeDue) - toNumber(account.enrollmentFeePaid));
   }
+  if (target === "PENALTY") {
+    return Math.max(
+      0,
+      toNumber(account.penaltyTotalAccrued) - toNumber(account.penaltyPaid),
+    );
+  }
   const index = Number(target.split(":")[1]);
   const inst = account.installments.find((i) => i.index === index);
   if (!inst) return 0;
   return Math.max(0, toNumber(inst.amount) - toNumber(inst.paidAmount));
 }
 
-/** Q-68 : seule la prochaine cible non soldée est saisissable. */
+/** Q-68 / Q-80 : prochaine cible — inscription → tranches → pénalités. */
 function nextPayableTarget(account: StudentFeeAccountResponse): TargetKey | null {
   const enrollmentRemaining = remainingDue(account, "ENROLLMENT");
   if (account.enrollmentFeeDue != null && enrollmentRemaining > 0) {
@@ -57,6 +63,9 @@ function nextPayableTarget(account: StudentFeeAccountResponse): TargetKey | null
   for (const inst of [...account.installments].sort((a, b) => a.index - b.index)) {
     const key = `INSTALLMENT:${inst.index}` as TargetKey;
     if (remainingDue(account, key) > 0) return key;
+  }
+  if (remainingDue(account, "PENALTY") > 0) {
+    return "PENALTY";
   }
   return null;
 }
@@ -99,9 +108,11 @@ export function StudentFeePaymentDialog({
     const label =
       nextTarget === "ENROLLMENT"
         ? t("detail.feeEnrollment")
-        : t("detail.feeInstallment", {
-            index: Number(nextTarget.split(":")[1]),
-          });
+        : nextTarget === "PENALTY"
+          ? t("detail.feePenalty")
+          : t("detail.feeInstallment", {
+              index: Number(nextTarget.split(":")[1]),
+            });
     return [{ value: nextTarget, label, remaining }];
   }, [account, nextTarget, t]);
 
@@ -117,6 +128,7 @@ export function StudentFeePaymentDialog({
   );
 
   const isEnrollment = target === "ENROLLMENT";
+  const isPenalty = target === "PENALTY";
 
   useEffect(() => {
     if (!open || !account) return;
@@ -130,7 +142,9 @@ export function StudentFeePaymentDialog({
     setAmount(String(remainingDue(account, preferred) || ""));
     setReference("");
     setNote("");
-    setMethod(preferred === "ENROLLMENT" ? "CASH" : "BANK_TRANSFER");
+    setMethod(
+      preferred === "ENROLLMENT" || preferred === "PENALTY" ? "CASH" : "BANK_TRANSFER",
+    );
     setError(null);
     setLastEnrollmentPaymentId(null);
   }, [account, initialTarget, nextTarget, open, targets]);
@@ -138,7 +152,9 @@ export function StudentFeePaymentDialog({
   useEffect(() => {
     if (!open || !account) return;
     setAmount(String(remainingDue(account, target) || ""));
-    setMethod(target === "ENROLLMENT" ? "CASH" : "BANK_TRANSFER");
+    setMethod(
+      target === "ENROLLMENT" || target === "PENALTY" ? "CASH" : "BANK_TRANSFER",
+    );
   }, [account, open, target]);
 
   async function submit() {
@@ -153,15 +169,23 @@ export function StudentFeePaymentDialog({
       setError(t("detail.paymentExactAmountRequired", { amount: due.toLocaleString() }));
       return;
     }
-    if (!isEnrollment && !reference.trim()) {
+    if (target !== "ENROLLMENT" && target !== "PENALTY" && !reference.trim()) {
       setError(t("detail.paymentReferenceRequired"));
       return;
     }
 
-    const kind: FeePaymentKind = target === "ENROLLMENT" ? "ENROLLMENT" : "INSTALLMENT";
+    const kind: FeePaymentKind =
+      target === "ENROLLMENT"
+        ? "ENROLLMENT"
+        : target === "PENALTY"
+          ? "PENALTY"
+          : "INSTALLMENT";
     const installmentIndex =
-      target === "ENROLLMENT" ? null : Number(target.split(":")[1]);
-    const paymentMethod: FeePaymentMethod = isEnrollment ? "CASH" : method;
+      target === "ENROLLMENT" || target === "PENALTY"
+        ? null
+        : Number(target.split(":")[1]);
+    const paymentMethod: FeePaymentMethod =
+      target === "ENROLLMENT" || target === "PENALTY" ? "CASH" : method;
 
     setBusy(true);
     setError(null);
@@ -224,7 +248,9 @@ export function StudentFeePaymentDialog({
       description={
         isEnrollment
           ? t("detail.paymentDescriptionEnrollment")
-          : t("detail.paymentDescriptionInstallment")
+          : isPenalty
+            ? t("detail.paymentDescriptionPenalty")
+            : t("detail.paymentDescriptionInstallment")
       }
       icon={<Wallet className="size-5 stroke-[1.75]" aria-hidden />}
       size="lg"
@@ -305,7 +331,9 @@ export function StudentFeePaymentDialog({
               title={
                 isEnrollment
                   ? t("detail.paymentSequentialEnrollment")
-                  : t("detail.paymentSequentialInstallment")
+                  : isPenalty
+                    ? t("detail.paymentSequentialPenalty")
+                    : t("detail.paymentSequentialInstallment")
               }
             />
 
@@ -323,7 +351,7 @@ export function StudentFeePaymentDialog({
               </p>
             </Field>
 
-            {isEnrollment ? (
+            {isEnrollment || isPenalty ? (
               <Field id="fee-payment-method" label={t("detail.paymentMethod")}>
                 <SegmentedControl
                   value="CASH"
@@ -335,7 +363,9 @@ export function StudentFeePaymentDialog({
                   ]}
                 />
                 <p className="mt-1 text-[11px] text-[var(--ios-tertiary-label)]">
-                  {t("detail.paymentCashOnly")}
+                  {isPenalty
+                    ? t("detail.paymentPenaltyCashHint")
+                    : t("detail.paymentCashOnly")}
                 </p>
               </Field>
             ) : (
@@ -363,7 +393,7 @@ export function StudentFeePaymentDialog({
             <Field
               id="fee-payment-reference"
               label={
-                isEnrollment
+                isEnrollment || isPenalty
                   ? t("detail.paymentReferenceOptional")
                   : t("detail.paymentReference")
               }
@@ -374,7 +404,7 @@ export function StudentFeePaymentDialog({
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
                 placeholder={
-                  isEnrollment
+                  isEnrollment || isPenalty
                     ? t("detail.paymentReferenceCashHint")
                     : t("detail.paymentReferenceHint")
                 }

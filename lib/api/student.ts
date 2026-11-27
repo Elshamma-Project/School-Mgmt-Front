@@ -48,6 +48,8 @@ export type StudentResponse = {
   contact: StudentContactDto;
   guardians: GuardianLinkDto[];
   active: boolean;
+  /** Motif système (ex. FEES_INSOLVENCY_EXCLUSION) — bloque la réactivation générique. */
+  inactiveReasonCode?: string | null;
 };
 
 export type EnrollmentResponse = {

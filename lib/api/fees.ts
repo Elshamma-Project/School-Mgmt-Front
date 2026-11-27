@@ -178,7 +178,7 @@ export async function getFeesDashboardSummary(options: {
   return apiRequest<FeesDashboardSummary>(`/api/v1/fees/dashboard-summary?${qs}`);
 }
 
-export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT";
+export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT" | "PENALTY";
 export type FeePaymentMethod = "CASH" | "MOBILE_MONEY" | "BANK_TRANSFER" | "OTHER";
 export type FeePaymentStatus = "RECORDED" | "VOID";
 
@@ -224,6 +224,12 @@ export type StudentFeeAccountResponse = {
   enrollmentFeePaid: string | number | null;
   installments: InstallmentSolvencyDto[];
   payments: FeePaymentResponse[];
+  feesExcluded?: boolean;
+  penaltyTotalAccrued?: string | number;
+  penaltyPaid?: string | number;
+  penaltySettled?: boolean;
+  tuitionSettled?: boolean;
+  canReactivateAfterFees?: boolean;
 };
 
 export async function getStudentFeeAccount(options: {
@@ -350,4 +356,30 @@ export async function updateFeesPolicy(
     method: "PUT",
     body: JSON.stringify(payload),
   });
+}
+
+export type ReactivateAfterFeesPayload = {
+  academicYearId: string;
+  schoolId?: string | null;
+};
+
+export type ReactivateAfterFeesResponse = {
+  studentId: string;
+  academicYearId: string;
+  active: boolean;
+  feesExcluded: boolean;
+};
+
+/** Q-80 — Direction : réactivation après soldes tuition + pénalités. */
+export async function reactivateStudentAfterFees(
+  studentId: string,
+  payload: ReactivateAfterFeesPayload,
+): Promise<ReactivateAfterFeesResponse> {
+  return apiRequest<ReactivateAfterFeesResponse>(
+    `/api/v1/fees/students/${encodeURIComponent(studentId)}/reactivate`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
 }

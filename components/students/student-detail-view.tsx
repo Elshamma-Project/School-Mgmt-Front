@@ -29,6 +29,7 @@ import {
   StudentSchoolPhoto,
   type StudentSchoolPhotoHandle,
 } from "@/components/students/student-school-photo";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -42,9 +43,11 @@ import { localizedLabel } from "@/lib/api/academic";
 import {
   getFeesAccess,
   getStudentFeeAccount,
+  reactivateStudentAfterFees,
   type SolvencyStatus,
   type StudentFeeAccountResponse,
 } from "@/lib/api/fees";
+import { userHasRole } from "@/types/auth";
 import {
   downloadReportCardPdf,
   listReportCardsForStudent,
@@ -159,7 +162,7 @@ function analyzePunctuality(
 
 function earliestPaymentAt(
   account: StudentFeeAccountResponse,
-  kind: "ENROLLMENT" | "INSTALLMENT",
+  kind: "ENROLLMENT" | "INSTALLMENT" | "PENALTY",
   installmentIndex: number | null,
 ): string | null {
   const matches = account.payments
@@ -167,7 +170,9 @@ function earliestPaymentAt(
       (p) =>
         p.status === "RECORDED" &&
         p.kind === kind &&
-        (kind === "ENROLLMENT" ? p.installmentIndex == null : p.installmentIndex === installmentIndex),
+        (kind === "INSTALLMENT"
+          ? p.installmentIndex === installmentIndex
+          : p.installmentIndex == null),
     )
     .map((p) => p.paidAt)
     .sort();
@@ -317,14 +322,18 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
   const [loading, setLoading] = useState(true);
   const [cardBusy, setCardBusy] = useState(false);
   const [bulletinBusyId, setBulletinBusyId] = useState<string | null>(null);
-  const [pendingKind, setPendingKind] = useState<"deactivate" | "reactivate" | null>(null);
+  const [pendingKind, setPendingKind] = useState<
+    "deactivate" | "reactivate" | "reactivateFees" | null
+  >(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const canFeesReactivate =
+    userHasRole(user, "DIRECTOR") || userHasRole(user, "SUPER_ADMIN");
   /** Source de vérité serveur : GET /fees/access (Direction / Super-admin / Admin+ACCOUNTANT). */
   const [canRecordPayments, setCanRecordPayments] = useState(false);
   const [feesAccessReady, setFeesAccessReady] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<
-    "ENROLLMENT" | `INSTALLMENT:${number}` | null
+    "ENROLLMENT" | "PENALTY" | `INSTALLMENT:${number}` | null
   >(null);
 
   const applyCrumbs = useCallback(
@@ -447,27 +456,6 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
     return () => clearOverride();
   }, [clearOverride, load]);
 
-  async function confirmAction() {
-    if (!student || !pendingKind) return;
-    setActionBusy(true);
-    try {
-      const next =
-        pendingKind === "deactivate"
-          ? await deactivateStudent(student.id, schoolId)
-          : await reactivateStudent(student.id, schoolId);
-      setStudent(next);
-      applyCrumbs(next.fullName);
-      setPendingKind(null);
-      notify.success(pendingKind === "deactivate" ? t("deactivated") : t("reactivated"));
-    } catch (error) {
-      if (isAuthFailure(error)) return;
-      if (error instanceof ApiError) notify.error(error.message);
-      else notify.error(t("actionError"));
-    } finally {
-      setActionBusy(false);
-    }
-  }
-
   const currentYear = years[years.length - 1] ?? null;
   const currentFee = useMemo(
     () =>
@@ -475,6 +463,13 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
       null,
     [currentYear?.academicYearId, feeAccounts],
   );
+  const feesExcludedAccount = useMemo(
+    () => feeAccounts.find((a) => a.feesExcluded) ?? null,
+    [feeAccounts],
+  );
+  const isFeesExcluded =
+    Boolean(feesExcludedAccount) ||
+    student?.inactiveReasonCode === "FEES_INSOLVENCY_EXCLUSION";
 
   /** Boutons paiement : droit serveur confirmé + année + barème applicable. */
   const showPaymentActions =
@@ -483,6 +478,50 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
     Boolean(currentYear) &&
     currentFee != null &&
     currentFee.solvency !== "NOT_APPLICABLE";
+
+  async function confirmAction() {
+    if (!student || !pendingKind) return;
+    setActionBusy(true);
+    try {
+      if (pendingKind === "reactivateFees") {
+        const yearId =
+          feesExcludedAccount?.academicYearId ??
+          currentYear?.academicYearId ??
+          years[years.length - 1]?.academicYearId;
+        if (!yearId) {
+          notify.error(t("detail.feesReactivateNoYear"));
+          return;
+        }
+        await reactivateStudentAfterFees(student.id, {
+          academicYearId: yearId,
+          schoolId,
+        });
+        const next = await getStudent(student.id, schoolId);
+        setStudent(next);
+        applyCrumbs(next.fullName);
+        await reloadFees();
+        setPendingKind(null);
+        notify.success(t("detail.feesReactivated"));
+      } else {
+        const next =
+          pendingKind === "deactivate"
+            ? await deactivateStudent(student.id, schoolId)
+            : await reactivateStudent(student.id, schoolId);
+        setStudent(next);
+        applyCrumbs(next.fullName);
+        setPendingKind(null);
+        notify.success(
+          pendingKind === "deactivate" ? t("deactivated") : t("reactivated"),
+        );
+      }
+    } catch (error) {
+      if (isAuthFailure(error)) return;
+      if (error instanceof ApiError) notify.error(error.message);
+      else notify.error(t("actionError"));
+    } finally {
+      setActionBusy(false);
+    }
+  }
 
   const feeHistory = useMemo((): FeeHistoryRow[] => {
     return years.map((year) => {
@@ -518,6 +557,19 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
           dueDate: inst.dueDate,
           paidAt,
           punctuality: analyzePunctuality(inst.dueDate, inst.settled, paidAt),
+        });
+      }
+      const penaltyAccrued = toNumber(account.penaltyTotalAccrued) ?? 0;
+      if (penaltyAccrued > 0 || account.feesExcluded) {
+        const penaltyPaid = toNumber(account.penaltyPaid) ?? 0;
+        const settled = account.penaltySettled ?? penaltyPaid >= penaltyAccrued;
+        const paidAt = earliestPaymentAt(account, "PENALTY", null);
+        items.push({
+          key: "penalty",
+          label: t("detail.feePenalty"),
+          dueDate: null,
+          paidAt,
+          punctuality: analyzePunctuality(null, settled, paidAt),
         });
       }
       return {
@@ -795,27 +847,39 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                   {t("detail.recordPayment")}
                 </Button>
               ) : null}
-              {canManage ? (
-                student.active ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
-                    onClick={() => setPendingKind("deactivate")}
-                  >
-                    {t("actionDeactivate")}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    leadingIcon={<Power className="size-3.5 stroke-[1.75]" aria-hidden />}
-                    onClick={() => setPendingKind("reactivate")}
-                  >
-                    {t("actionReactivate")}
-                  </Button>
-                )
+              {canManage && student.active ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
+                  onClick={() => setPendingKind("deactivate")}
+                >
+                  {t("actionDeactivate")}
+                </Button>
+              ) : null}
+              {canManage &&
+              !student.active &&
+              student.inactiveReasonCode !== "FEES_INSOLVENCY_EXCLUSION" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  leadingIcon={<Power className="size-3.5 stroke-[1.75]" aria-hidden />}
+                  onClick={() => setPendingKind("reactivate")}
+                >
+                  {t("actionReactivate")}
+                </Button>
+              ) : null}
+              {canFeesReactivate && !student.active && isFeesExcluded ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  leadingIcon={<Power className="size-3.5 stroke-[1.75]" aria-hidden />}
+                  disabled={!(feesExcludedAccount ?? currentFee)?.canReactivateAfterFees}
+                  onClick={() => setPendingKind("reactivateFees")}
+                >
+                  {t("detail.feesReactivateAction")}
+                </Button>
               ) : null}
             </div>
           </div>
@@ -1017,6 +1081,9 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
             <Badge tone={solvencyTone(currentSolvency)} className="ml-1">
               {t(`solvency.${currentSolvency}`)}
             </Badge>
+            {isFeesExcluded ? (
+              <Badge tone="danger">{t("detail.feesExcludedBadge")}</Badge>
+            ) : null}
             {showPaymentActions ? (
               <Button
                 type="button"
@@ -1032,6 +1099,20 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
               </Button>
             ) : null}
           </div>
+
+          {isFeesExcluded ? (
+            <Alert
+              tone="danger"
+              title={t("detail.feesExcludedTitle")}
+              description={
+                canFeesReactivate
+                  ? (feesExcludedAccount ?? currentFee)?.canReactivateAfterFees
+                    ? t("detail.feesExcludedReadyHint")
+                    : t("detail.feesExcludedSettleHint")
+                  : t("detail.feesExcludedDirectorOnly")
+              }
+            />
+          ) : null}
 
           {feeHistory.length === 0 ? (
             <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
@@ -1130,7 +1211,9 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                                   setPaymentTarget(
                                     item.key === "enrollment"
                                       ? "ENROLLMENT"
-                                      : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
+                                      : item.key === "penalty"
+                                        ? "PENALTY"
+                                        : (`INSTALLMENT:${item.key.replace("i-", "")}` as `INSTALLMENT:${number}`),
                                   );
                                   setPaymentOpen(true);
                                 }}
@@ -1343,15 +1426,25 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
         title={
           pendingKind === "deactivate"
             ? t("deactivateConfirmTitle")
-            : t("reactivateConfirmTitle")
+            : pendingKind === "reactivateFees"
+              ? t("detail.feesReactivateConfirmTitle")
+              : t("reactivateConfirmTitle")
         }
         description={
           pendingKind === "deactivate"
             ? t("deactivateConfirmDescription", { name: student.fullName })
-            : t("reactivateConfirmDescription", { name: student.fullName })
+            : pendingKind === "reactivateFees"
+              ? t("detail.feesReactivateConfirmDescription", {
+                  name: student.fullName,
+                })
+              : t("reactivateConfirmDescription", { name: student.fullName })
         }
         confirmLabel={
-          pendingKind === "deactivate" ? t("actionDeactivate") : t("actionReactivate")
+          pendingKind === "deactivate"
+            ? t("actionDeactivate")
+            : pendingKind === "reactivateFees"
+              ? t("detail.feesReactivateAction")
+              : t("actionReactivate")
         }
         cancelLabel={tCommon("cancel")}
         tone={pendingKind === "deactivate" ? "destructive" : "default"}
