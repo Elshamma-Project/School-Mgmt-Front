@@ -330,10 +330,13 @@ export async function listTimetableEntries(options: {
   classId?: string | null;
   teacherId?: string | null;
   schoolId?: string | null;
+  /** Q-65 — porte scolarité parent/élève. */
+  forStudentId?: string | null;
 }): Promise<TimetableEntryResponse[]> {
   const qs = toSearch({
     classId: options.classId ?? null,
     teacherId: options.teacherId ?? null,
+    forStudentId: options.forStudentId ?? null,
     ...schoolParams(options.schoolId),
   });
   const suffix = qs ? `?${qs}` : "";
@@ -576,13 +579,18 @@ export async function cancelTimetableChange(
 export async function downloadTimetableClassPdf(
   timetableId: string,
   classId: string,
-  options: { schoolId?: string | null; language?: "FR" | "EN" } = {},
+  options: {
+    schoolId?: string | null;
+    language?: "FR" | "EN";
+    forStudentId?: string | null;
+  } = {},
 ): Promise<Blob> {
   const baseUrl = getTenantConfig().apiBaseUrl.replace(/\/$/, "") || "http://localhost:8090";
   const token = openSecret(useAuthStore.getState().accessToken);
   const qs = toSearch({
     classId,
     language: options.language ?? null,
+    forStudentId: options.forStudentId ?? null,
     ...schoolParams(options.schoolId),
   });
   const response = await fetch(

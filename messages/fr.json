@@ -1210,6 +1210,7 @@
       "noScheduleTitle": "Pas de barème applicable",
       "detailDue": "Échéances & soldes",
       "detailPayments": "Paiements enregistrés",
+      "voidedPayments": "Écritures annulées",
       "noPayments": "Aucun paiement enregistré pour cette année.",
       "paidOfDue": "Payé {paid} / dû {due}",
       "dueOnPaid": "Échéance {date} · payé {paid} / dû {due}",
@@ -1462,7 +1463,18 @@
       "feesReactivateConfirmTitle": "Réactiver après règlement scolarité ?",
       "feesReactivateConfirmDescription": "{name} sera réactivé·e : inscription, tranches et pénalités sont soldées (Q-80).",
       "feesReactivated": "Élève réactivé après règlement scolarité.",
-      "feesReactivateNoYear": "Aucune année scolaire disponible pour la réactivation."
+      "feesReactivateNoYear": "Aucune année scolaire disponible pour la réactivation.",
+      "voidAction": "Annuler",
+      "voidTitle": "Annuler cette écriture ?",
+      "voidDescription": "L’écriture passe en VOID avec un motif. La solvabilité est recalculée (Q-76).",
+      "voidReason": "Motif",
+      "voidReasonPlaceholder": "Ex. double saisie, mauvais élève…",
+      "voidReasonRequired": "Indiquez un motif d’annulation.",
+      "voidWarning": "Cette action est irréversible sur l’écriture ; vous pourrez ressaisir un paiement correct.",
+      "voidSubmit": "Confirmer l’annulation",
+      "voidSubmitting": "Annulation…",
+      "voidRecorded": "Écriture annulée — solvabilité mise à jour.",
+      "voidError": "Impossible d’annuler le paiement."
     },
     "empty": {
       "all": {
@@ -2683,9 +2695,11 @@
       "pdfError": "Impossible d’ouvrir le PDF."
     }
   },
+  "feesSoftBlock": {
+    "title": "Accès suspendu — scolarité",
+    "description": "Les frais exigibles ne sont pas soldés. Régularisez auprès de l’établissement pour consulter notes, bulletins et emploi du temps."
+  },
   "fees": {
-    "title": "Scolarité",
-    "description": "Paramètres de scolarité : barèmes par niveau, rappels, pénalités et règles d’exclusion. Réservé à la direction.",
     "tabsNav": "Sections scolarité",
     "tabs": {
       "schedules": "Barèmes",
@@ -2721,9 +2735,6 @@
     "policySaveError": "Enregistrement de la politique impossible.",
     "policySaved": "Politique enregistrée — acteurs notifiés.",
     "policySaving": "Enregistrement…",
-    "comingSoonTitle": "Autres paramètres",
-    "comingSoonHint": "Réactivation après exclusion (Q-80) : interface dédiée à venir.",
-    "badge": "Direction",
     "yearLabel": "Année scolaire",
     "yearEmpty": "Aucune année scolaire configurée",
     "yearHint": "Les barèmes s’appliquent à l’année courante, pour tous les élèves du niveau.",

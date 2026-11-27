@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClipboardList, Lock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { AcademicFeesSoftBlock } from "@/components/fees/academic-fees-soft-block";
 import { ParentChildSwitcher } from "@/components/parent/parent-child-switcher";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,6 +25,7 @@ import {
   listStudentSequenceMarks,
   type SequenceMarkSummaryDto,
 } from "@/lib/api/grading";
+import { useAcademicAccess } from "@/lib/fees/use-academic-access";
 import { formatMark, markCellText } from "@/lib/grading/marks";
 import { useParentChildren } from "@/lib/parent/use-parent-children";
 import { notify } from "@/lib/ui/notify";
@@ -61,6 +63,13 @@ export function ParentGradesView() {
   >({});
   const [termFilter, setTermFilter] = useState<string>("");
 
+  const { gate, blocked: feesBlocked, loading: feesGateLoading } = useAcademicAccess({
+    studentId: selected?.id,
+    academicYearId: year?.id,
+    schoolId,
+    enabled: Boolean(selected && year && canViewGrades),
+  });
+
   const loadYear = useCallback(async () => {
     const years = await listAcademicYears({ page: 0, size: 20, schoolId });
     return (
@@ -93,7 +102,15 @@ export function ParentGradesView() {
   }, [loadYear, schoolId]);
 
   useEffect(() => {
-    if (!selected || !year || !canViewGrades) {
+    if (!selected || !year || !canViewGrades || feesGateLoading) {
+      if (!selected || !year || !canViewGrades) {
+        setMarks([]);
+        setSubjectByClassSubject({});
+        setLoading(false);
+      }
+      return;
+    }
+    if (feesBlocked) {
       setMarks([]);
       setSubjectByClassSubject({});
       setLoading(false);
@@ -151,7 +168,17 @@ export function ParentGradesView() {
     return () => {
       cancelled = true;
     };
-  }, [selected, year, schoolId, canViewGrades, subjects, locale, t]);
+  }, [
+    selected,
+    year,
+    schoolId,
+    canViewGrades,
+    feesBlocked,
+    feesGateLoading,
+    subjects,
+    locale,
+    t,
+  ]);
 
   const sessions = useMemo(() => {
     const set = new Set(marks.map((m) => m.sessionNumber));
@@ -229,8 +256,10 @@ export function ParentGradesView() {
               title={t("grades.forbiddenTitle")}
               description={t("grades.forbiddenBody")}
             />
-          ) : loading ? (
+          ) : feesGateLoading || loading ? (
             <HubLoadingRows />
+          ) : feesBlocked ? (
+            <AcademicFeesSoftBlock gate={gate} />
           ) : rows.length === 0 ? (
             <EmptyState
               title={t("grades.emptyTitle")}

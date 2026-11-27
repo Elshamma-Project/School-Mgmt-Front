@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { StudentFeePaymentDialog } from "@/components/students/student-fee-payment-dialog";
+import { StudentFeeVoidPaymentDialog } from "@/components/students/student-fee-void-payment-dialog";
 import { StudentInitialsAvatar } from "@/components/students/student-initials-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import {
   getFeesDashboardSummary,
   getStudentFeeAccount,
   listSolvencySnapshots,
+  type FeePaymentResponse,
   type FeesDashboardSummary,
   type SolvencyStatus,
   type StudentFeeAccountResponse,
@@ -400,6 +402,7 @@ export function StudentsSolvencyView() {
   const [accountLoading, setAccountLoading] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<TargetKey | null>(null);
+  const [voidPayment, setVoidPayment] = useState<FeePaymentResponse | null>(null);
 
   const loadOverview = useCallback(async () => {
     setBootLoading(true);
@@ -903,18 +906,23 @@ export function StudentsSolvencyView() {
                   <ul className="mt-3 space-y-2">
                     {account.payments
                       .filter((p) => p.status === "RECORDED")
-                      .map((payment) => (
+                      .map((payment) => {
+                        const label =
+                          payment.kind === "ENROLLMENT"
+                            ? t("detail.feeEnrollment")
+                            : payment.kind === "PENALTY"
+                              ? t("detail.feePenalty")
+                              : t("detail.feeInstallment", {
+                                  index: payment.installmentIndex ?? 0,
+                                });
+                        return (
                         <li
                           key={payment.id}
                           className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ios-separator)]/40 py-2 last:border-b-0"
                         >
                           <div className="min-w-0">
                             <p className="text-[13px] font-medium text-[var(--ios-label)]">
-                              {payment.kind === "ENROLLMENT"
-                                ? t("detail.feeEnrollment")
-                                : t("detail.feeInstallment", {
-                                    index: payment.installmentIndex ?? 0,
-                                  })}
+                              {label}
                             </p>
                             <p className="truncate text-[11px] text-[var(--ios-secondary-label)]">
                               {payment.reference || "—"} · {payment.method}
@@ -925,13 +933,62 @@ export function StudentsSolvencyView() {
                               </p>
                             ) : null}
                           </div>
-                          <p className="tabular-nums text-[13px] font-semibold text-[var(--ios-label)]">
+                          <div className="flex items-center gap-2">
+                            <p className="tabular-nums text-[13px] font-semibold text-[var(--ios-label)]">
+                              {formatAmount(payment.amount, account.currency, locale)}
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setVoidPayment(payment)}
+                            >
+                              {t("detail.voidAction")}
+                            </Button>
+                          </div>
+                        </li>
+                        );
+                      })}
+                  </ul>
+                )}
+                {(account.voidedPayments ?? []).length > 0 ? (
+                  <div className="mt-4 border-t border-[var(--ios-separator)]/50 pt-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-tertiary-label)]">
+                      {tSolvency("voidedPayments")}
+                    </h3>
+                    <ul className="mt-2 space-y-2">
+                      {(account.voidedPayments ?? []).map((payment) => (
+                        <li
+                          key={payment.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[12px] text-[var(--ios-secondary-label)]">
+                              {payment.kind === "ENROLLMENT"
+                                ? t("detail.feeEnrollment")
+                                : payment.kind === "PENALTY"
+                                  ? t("detail.feePenalty")
+                                  : t("detail.feeInstallment", {
+                                      index: payment.installmentIndex ?? 0,
+                                    })}
+                              <Badge tone="neutral" className="ml-2">
+                                VOID
+                              </Badge>
+                            </p>
+                            {payment.voidReason ? (
+                              <p className="mt-0.5 text-[11px] text-[var(--ios-tertiary-label)]">
+                                {payment.voidReason}
+                              </p>
+                            ) : null}
+                          </div>
+                          <p className="tabular-nums text-[12px] text-[var(--ios-secondary-label)] line-through">
                             {formatAmount(payment.amount, account.currency, locale)}
                           </p>
                         </li>
                       ))}
-                  </ul>
-                )}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             </div>
           )}
@@ -1113,6 +1170,31 @@ export function StudentsSolvencyView() {
           account={account}
           initialTarget={paymentTarget}
           onRecorded={() => {
+            void loadAccount(selectedStudent.id, yearId);
+            void loadOverview();
+          }}
+        />
+      ) : null}
+
+      {selectedStudent && yearId && account ? (
+        <StudentFeeVoidPaymentDialog
+          open={Boolean(voidPayment)}
+          onOpenChange={(open) => {
+            if (!open) setVoidPayment(null);
+          }}
+          payment={voidPayment}
+          schoolId={schoolId}
+          currency={account.currency}
+          paymentLabel={
+            voidPayment?.kind === "ENROLLMENT"
+              ? t("detail.feeEnrollment")
+              : voidPayment?.kind === "PENALTY"
+                ? t("detail.feePenalty")
+                : t("detail.feeInstallment", {
+                    index: voidPayment?.installmentIndex ?? 0,
+                  })
+          }
+          onVoided={() => {
             void loadAccount(selectedStudent.id, yearId);
             void loadOverview();
           }}

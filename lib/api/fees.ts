@@ -224,6 +224,8 @@ export type StudentFeeAccountResponse = {
   enrollmentFeePaid: string | number | null;
   installments: InstallmentSolvencyDto[];
   payments: FeePaymentResponse[];
+  /** Q-76 — écritures annulées (hors calcul solvabilité). */
+  voidedPayments?: FeePaymentResponse[];
   feesExcluded?: boolean;
   penaltyTotalAccrued?: string | number;
   penaltyPaid?: string | number;
@@ -242,6 +244,31 @@ export async function getStudentFeeAccount(options: {
   if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
   return apiRequest<StudentFeeAccountResponse>(
     `/api/v1/fees/students/${encodeURIComponent(options.studentId)}/account?${qs}`,
+  );
+}
+
+export type FeesAccessGateDto = {
+  studentId: string;
+  academicYearId: string;
+  solvency: SolvencyStatus;
+  blocked: boolean;
+  enrollmentSettled: boolean;
+  reasonCode?: string | null;
+  messageFr?: string | null;
+  messageEn?: string | null;
+};
+
+/** BR-F05 / Q-65 — porte soft-block notes / EDT / bulletins. */
+export async function getStudentAcademicAccess(options: {
+  studentId: string;
+  academicYearId: string;
+  schoolId?: string | null;
+}): Promise<FeesAccessGateDto> {
+  const qs = new URLSearchParams();
+  qs.set("academicYearId", options.academicYearId);
+  if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
+  return apiRequest<FeesAccessGateDto>(
+    `/api/v1/fees/students/${encodeURIComponent(options.studentId)}/academic-access?${qs}`,
   );
 }
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, FileDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { AcademicFeesSoftBlock } from "@/components/fees/academic-fees-soft-block";
 import { TimetableWeekGrid } from "@/components/timetable/timetable-week-grid";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,6 +19,7 @@ import {
   type AcademicYearResponse,
   type SchoolClassResponse,
 } from "@/lib/api/academic";
+import { useAcademicAccess } from "@/lib/fees/use-academic-access";
 import { listEnrollmentsByStudent } from "@/lib/api/student";
 import {
   downloadTimetableClassPdf,
@@ -64,6 +66,13 @@ export function StudentTimetableView() {
 
   const activeClassId =
     view === "mine" ? myClassId : generalClassId.trim() || null;
+
+  const { gate, blocked: feesBlocked, loading: feesGateLoading } = useAcademicAccess({
+    studentId,
+    academicYearId: year?.id,
+    schoolId,
+    enabled: Boolean(studentId && year),
+  });
 
   const loadCore = useCallback(async () => {
     if (!studentId) {
@@ -129,7 +138,11 @@ export function StudentTimetableView() {
   }, [loadCore]);
 
   useEffect(() => {
-    if (!timetable || !activeClassId) {
+    if (!timetable || !activeClassId || feesGateLoading) {
+      if (!timetable || !activeClassId) setEntries([]);
+      return;
+    }
+    if (feesBlocked) {
       setEntries([]);
       return;
     }
@@ -141,6 +154,7 @@ export function StudentTimetableView() {
           timetableId: timetable.id,
           classId: activeClassId,
           schoolId,
+          forStudentId: studentId,
         });
         if (!cancelled) setEntries(list);
       } catch (err) {
@@ -158,17 +172,22 @@ export function StudentTimetableView() {
     return () => {
       cancelled = true;
     };
-  }, [timetable, activeClassId, schoolId, t]);
+  }, [timetable, activeClassId, schoolId, studentId, feesBlocked, feesGateLoading, t]);
 
   const handlePdf = async () => {
     if (!timetable || !activeClassId) {
       notify.error(t("pdfNeedClass"));
       return;
     }
+    if (feesBlocked) {
+      notify.error(gate?.messageFr || gate?.messageEn || t("loadError"));
+      return;
+    }
     try {
       const blob = await downloadTimetableClassPdf(timetable.id, activeClassId, {
         schoolId,
         language: locale.startsWith("en") ? "EN" : "FR",
+        forStudentId: studentId,
       });
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank", "noopener,noreferrer");
@@ -246,7 +265,9 @@ export function StudentTimetableView() {
         {t("readOnlyNotice")}
       </p>
 
-      {loading || entriesLoading ? (
+      {feesBlocked ? (
+        <AcademicFeesSoftBlock gate={gate} />
+      ) : loading || feesGateLoading || entriesLoading ? (
         <HubLoadingRows />
       ) : !timetable || !grid ? (
         <EmptyState

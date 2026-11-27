@@ -1210,6 +1210,7 @@
       "noScheduleTitle": "No applicable fee schedule",
       "detailDue": "Due amounts & balances",
       "detailPayments": "Recorded payments",
+      "voidedPayments": "Voided entries",
       "noPayments": "No payments recorded for this year.",
       "paidOfDue": "Paid {paid} / due {due}",
       "dueOnPaid": "Due {date} · paid {paid} / due {due}",
@@ -1462,7 +1463,18 @@
       "feesReactivateConfirmTitle": "Reactivate after fees settlement?",
       "feesReactivateConfirmDescription": "{name} will be reactivated: enrollment, installments and penalties are settled (Q-80).",
       "feesReactivated": "Student reactivated after fees settlement.",
-      "feesReactivateNoYear": "No academic year available for reactivation."
+      "feesReactivateNoYear": "No academic year available for reactivation.",
+      "voidAction": "Void",
+      "voidTitle": "Void this payment entry?",
+      "voidDescription": "The entry becomes VOID with a reason. Solvency is recalculated (Q-76).",
+      "voidReason": "Reason",
+      "voidReasonPlaceholder": "e.g. duplicate entry, wrong student…",
+      "voidReasonRequired": "Enter a void reason.",
+      "voidWarning": "This entry cannot be restored; you can record a correct payment afterwards.",
+      "voidSubmit": "Confirm void",
+      "voidSubmitting": "Voiding…",
+      "voidRecorded": "Payment voided — solvency updated.",
+      "voidError": "Unable to void the payment."
     },
     "empty": {
       "all": {
@@ -2683,9 +2695,11 @@
       "pdfError": "Could not open the PDF."
     }
   },
+  "feesSoftBlock": {
+    "title": "Access suspended — tuition",
+    "description": "Required fees are not settled. Please regularize with the school to view grades, report cards and the timetable."
+  },
   "fees": {
-    "title": "Tuition",
-    "description": "Tuition settings: schedules by level, reminders, penalties and exclusion rules. Director only.",
     "tabsNav": "Tuition sections",
     "tabs": {
       "schedules": "Schedules",
@@ -2721,9 +2735,6 @@
     "policySaveError": "Could not save the policy.",
     "policySaved": "Policy saved — stakeholders notified.",
     "policySaving": "Saving…",
-    "comingSoonTitle": "More settings",
-    "comingSoonHint": "Reactivation after exclusion (Q-80): dedicated UI coming soon.",
-    "badge": "Director",
     "yearLabel": "Academic year",
     "yearEmpty": "No academic year configured",
     "yearHint": "Schedules apply to the current year for every student in the level.",

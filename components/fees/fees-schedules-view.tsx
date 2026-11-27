@@ -513,23 +513,6 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
 
   return (
     <div className={embedded ? "space-y-3" : "space-y-5 slide-up md:space-y-6"}>
-      {!embedded ? (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[var(--ios-label)]">
-              {t("title")}
-            </h1>
-            <p className="mt-1 max-w-2xl text-[13px] text-[var(--ios-secondary-label)]">
-              {t("description")}
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ios-fill)] px-3 py-1 text-[11px] font-medium text-[var(--ios-secondary-label)]">
-            <Wallet className="size-3.5 stroke-[1.75]" aria-hidden />
-            {t("badge")}
-          </span>
-        </div>
-      ) : null}
-
       <section className="space-y-3">
         <div>
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
@@ -599,15 +582,6 @@ export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) 
           renderLevel={renderLevelCard}
         />
       )}
-      </section>
-
-      <section className="rounded-[var(--radius-lg)] border border-dashed border-[var(--ios-separator)]/70 bg-[var(--ios-fill)]/35 px-4 py-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-          {t("comingSoonTitle")}
-        </h2>
-        <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--ios-secondary-label)]">
-          {t("comingSoonHint")}
-        </p>
       </section>
     </div>
   );

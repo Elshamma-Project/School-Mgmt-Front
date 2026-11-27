@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileDown, FileSpreadsheet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { AcademicFeesSoftBlock } from "@/components/fees/academic-fees-soft-block";
 import { ParentChildSwitcher } from "@/components/parent/parent-child-switcher";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import {
   listReportCardsForStudent,
   type ReportCardSummaryResponse,
 } from "@/lib/api/reporting";
+import { useAcademicAccess } from "@/lib/fees/use-academic-access";
 import { formatMark } from "@/lib/grading/marks";
 import { useParentChildren } from "@/lib/parent/use-parent-children";
 import { notify } from "@/lib/ui/notify";
@@ -46,6 +48,13 @@ export function ParentReportCardsView() {
   const [rows, setRows] = useState<ReportCardSummaryResponse[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
 
+  const { gate, blocked: feesBlocked, loading: feesGateLoading } = useAcademicAccess({
+    studentId: selected?.id,
+    academicYearId: year?.id,
+    schoolId,
+    enabled: Boolean(selected && year && canDownloadReportCards),
+  });
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -69,7 +78,14 @@ export function ParentReportCardsView() {
   }, [schoolId]);
 
   useEffect(() => {
-    if (!selected || !canDownloadReportCards) {
+    if (!selected || !canDownloadReportCards || feesGateLoading) {
+      if (!selected || !canDownloadReportCards) {
+        setRows([]);
+        setLoading(false);
+      }
+      return;
+    }
+    if (feesBlocked) {
       setRows([]);
       setLoading(false);
       return;
@@ -103,7 +119,7 @@ export function ParentReportCardsView() {
     return () => {
       cancelled = true;
     };
-  }, [selected, year, schoolId, canDownloadReportCards, t]);
+  }, [selected, year, schoolId, canDownloadReportCards, feesBlocked, feesGateLoading, t]);
 
   const sorted = useMemo(
     () =>
@@ -169,8 +185,10 @@ export function ParentReportCardsView() {
               title={t("reportCards.forbiddenTitle")}
               description={t("reportCards.forbiddenBody")}
             />
-          ) : loading ? (
+          ) : feesGateLoading || loading ? (
             <HubLoadingRows />
+          ) : feesBlocked ? (
+            <AcademicFeesSoftBlock gate={gate} />
           ) : sorted.length === 0 ? (
             <EmptyState
               title={t("reportCards.emptyTitle")}
