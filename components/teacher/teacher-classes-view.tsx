@@ -15,14 +15,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import {
   HubLoadingRows,
   HubTableShell,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   listAcademicYears,
   listTeacherAssignments,
   localizedLabel,
-  type AcademicYearResponse,
   type TeacherAssignmentResponse,
 } from "@/lib/api/academic";
 import { formatCoefficient } from "@/lib/grading/marks";
@@ -45,7 +43,6 @@ function classInitial(name: string): string {
 /** Liste des classes / matières affectées à l’enseignant — ligne entière cliquable vers Notes. */
 export function TeacherClassesView() {
   const t = useTranslations("teacherClasses");
-  const tHub = useTranslations("gradesHub");
   const locale = useLocale();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -55,7 +52,6 @@ export function TeacherClassesView() {
   const gradesHref = `${home}/grades`;
 
   const [loading, setLoading] = useState(true);
-  const [year, setYear] = useState<AcademicYearResponse | null>(null);
   const [rows, setRows] = useState<TeacherAssignmentResponse[]>([]);
 
   const load = useCallback(async () => {
@@ -71,7 +67,6 @@ export function TeacherClassesView() {
         years.content.find((y) => y.status === "ACTIVE") ??
         years.content[0] ??
         null;
-      setYear(current);
       if (!current) {
         setRows([]);
         return;
@@ -104,13 +99,6 @@ export function TeacherClassesView() {
     void load();
   }, [load]);
 
-  const yearStatus = year?.status ?? null;
-  const yearStatusText = useMemo(
-    () =>
-      yearStatus && tHub.has(`yearStatus.${yearStatus}`) ? tHub(`yearStatus.${yearStatus}`) : yearStatus,
-    [tHub, yearStatus],
-  );
-
   const openGrades = (item: TeacherAssignmentResponse) => {
     if (!item.active) return;
     router.push(`${gradesHref}?classSubjectId=${encodeURIComponent(item.classSubjectId)}`);
@@ -132,18 +120,6 @@ export function TeacherClassesView() {
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={yearStatus}
-        yearStatusLabel={yearStatusText}
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={year?.locked ? tHub("yearLockedBadge") : null}
-        hint={t("yearHint")}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       <section className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]">
         <div className="grid divide-y divide-[var(--ios-separator)]/55 sm:grid-cols-2 sm:divide-x sm:divide-y-0">

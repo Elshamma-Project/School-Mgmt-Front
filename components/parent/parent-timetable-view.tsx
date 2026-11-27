@@ -12,7 +12,6 @@ import { Select } from "@/components/ui/select";
 import {
   HubLoadingRows,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import {
   listAcademicYears,
@@ -43,7 +42,6 @@ type ViewMode = "child" | "general";
  */
 export function ParentTimetableView() {
   const t = useTranslations("parentSpace");
-  const tHub = useTranslations("timetableHub");
   const locale = useLocale();
 
   const {
@@ -224,35 +222,12 @@ export function ParentTimetableView() {
     );
   }
 
-  const classLabel = activeClassId ? classNameById[activeClassId] : null;
   const waitingGeneralClass = view === "general" && !generalClassId;
   const waitingChildClass = view === "child" && !childClassId && Boolean(selected);
 
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("timetable.description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && tHub.has(`yearStatus.${year.status}`)
-            ? tHub(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={null}
-        hint={
-          classLabel
-            ? t("timetable.hintClass", { className: classLabel })
-            : view === "general"
-              ? t("timetable.hintGeneral")
-              : t("timetable.hint")
-        }
-        loading={childrenLoading || loading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       <HubToolbar
         tabs={[

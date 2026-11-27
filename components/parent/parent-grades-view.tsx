@@ -11,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import {
   HubLoadingRows,
   HubTableShell,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import {
   listAcademicYears,
@@ -40,7 +39,6 @@ type Row = {
 /** Notes de séquence des enfants liés (`canViewGrades`). */
 export function ParentGradesView() {
   const t = useTranslations("parentSpace");
-  const tHub = useTranslations("gradesHub");
   const locale = useLocale();
 
   const {
@@ -208,22 +206,6 @@ export function ParentGradesView() {
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("grades.description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && tHub.has(`yearStatus.${year.status}`)
-            ? tHub(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={year?.locked ? t("yearLocked") : null}
-        hint={t("grades.hint")}
-        loading={childrenLoading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       {childrenLoading ? (
         <HubLoadingRows />

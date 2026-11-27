@@ -23,7 +23,6 @@ import {
   HubStatusPill,
   HubTableShell,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -70,8 +69,6 @@ export function ReportingHubView() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [yearId, setYearId] = useState<string | null>(null);
-  const [yearLabel, setYearLabel] = useState<string | null>(null);
-  const [yearStatus, setYearStatus] = useState<string | null>(null);
   const [yearLocked, setYearLocked] = useState(false);
   const [templates, setTemplates] = useState<ReportTemplateResponse[]>([]);
   const [classes, setClasses] = useState<SchoolClassResponse[]>([]);
@@ -95,8 +92,6 @@ export function ReportingHubView() {
         years.content.find((y) => y.status === "ACTIVE") ??
         years.content[0] ??
         null;
-      setYearLabel(year?.label ?? null);
-      setYearStatus(year?.status ?? null);
       setYearLocked(Boolean(year?.locked));
       setYearId(year?.id ?? null);
       setTemplates(templateRows);
@@ -212,22 +207,6 @@ export function ReportingHubView() {
 
   return (
     <div className="space-y-5 slide-up">
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={yearLabel}
-        yearStatus={yearStatus}
-        yearStatusLabel={
-          yearStatus && t.has(`yearStatus.${yearStatus}`)
-            ? t(`yearStatus.${yearStatus}`)
-            : yearStatus
-        }
-        yearLocked={yearLocked}
-        lockedLabel={yearLocked ? t("yearLockedBadge") : null}
-        hint={yearLocked ? t("yearLockedHint") : undefined}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
-
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <StatCard
           label={t("stats.templates")}

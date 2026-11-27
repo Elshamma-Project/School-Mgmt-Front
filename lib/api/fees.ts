@@ -25,14 +25,83 @@ export async function listSolvencySnapshots(options: {
   return apiRequest<SolvencySnapshot[]>(`/api/v1/fees/solvency?${qs}`);
 }
 
+export type InstallmentUnpaidCount = {
+  index: number;
+  unpaidCount: number;
+};
+
 export type FeesUnpaidSummary = {
   academicYearId: string;
   enrollmentUnpaid: number;
-  installment1Unpaid: number;
-  installment2Unpaid: number;
-  installment3Unpaid: number;
+  installmentsUnpaid: InstallmentUnpaidCount[];
   insolventStudents: number;
 };
+
+export type TuitionInstallmentDto = {
+  index: number;
+  amount: string | number;
+  dueDate: string;
+};
+
+export type TuitionScheduleResponse = {
+  id: string;
+  schoolId: string;
+  academicYearId: string;
+  levelId: string;
+  levelLabel: string;
+  enrollmentFee: string | number;
+  installments: TuitionInstallmentDto[];
+  currency: string;
+  active: boolean;
+};
+
+export type UpsertTuitionSchedulePayload = {
+  academicYearId: string;
+  levelId: string;
+  enrollmentFee: number;
+  installments: Array<{
+    index: number;
+    amount: number;
+    dueDate: string;
+  }>;
+  currency?: string;
+  schoolId?: string | null;
+};
+
+export async function listTuitionSchedules(options: {
+  academicYearId: string;
+  schoolId?: string | null;
+}): Promise<TuitionScheduleResponse[]> {
+  const qs = new URLSearchParams();
+  qs.set("academicYearId", options.academicYearId);
+  if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
+  return apiRequest<TuitionScheduleResponse[]>(`/api/v1/fees/schedules?${qs}`);
+}
+
+export async function upsertTuitionSchedule(
+  payload: UpsertTuitionSchedulePayload,
+): Promise<TuitionScheduleResponse> {
+  return apiRequest<TuitionScheduleResponse>("/api/v1/fees/schedules", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Suggestion UI : fin du mois de startDate +(index−1) (Q-68). */
+export function defaultInstallmentDueDate(
+  yearStartDate: string,
+  index: number,
+): string {
+  const start = new Date(`${yearStartDate.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(start.getTime()) || index < 1) {
+    return yearStartDate.slice(0, 10);
+  }
+  const end = new Date(start.getFullYear(), start.getMonth() + index, 0);
+  const y = end.getFullYear();
+  const m = String(end.getMonth() + 1).padStart(2, "0");
+  const d = String(end.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 export async function getFeesUnpaidSummary(options: {
   academicYearId: string;
@@ -42,6 +111,71 @@ export async function getFeesUnpaidSummary(options: {
   qs.set("academicYearId", options.academicYearId);
   if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
   return apiRequest<FeesUnpaidSummary>(`/api/v1/fees/unpaid-summary?${qs}`);
+}
+
+export type ExclusionRisk = {
+  day14: number;
+  day21: number;
+  day28OrMax: number;
+  graceDays: number;
+};
+
+export type LevelInsolvency = {
+  levelId: string;
+  levelLabel: string;
+  insolventCount: number;
+  studentCount: number;
+};
+
+export type RecentPayments = {
+  last7DaysCount: number;
+  last7DaysAmount: string | number;
+  last30DaysCount: number;
+  last30DaysAmount: string | number;
+};
+
+export type PunctualityStats = {
+  onTimeCount: number;
+  lateCount: number;
+  unpaidDueCount: number;
+};
+
+export type DailyAmount = {
+  date: string;
+  amount: string | number;
+  count: number;
+};
+
+export type FeesDashboardSummary = {
+  academicYearId: string;
+  currency: string;
+  enrollmentUnpaid: number;
+  installmentsUnpaid: InstallmentUnpaidCount[];
+  insolventStudents: number;
+  solventStudents: number;
+  pendingStudents: number;
+  notApplicableStudents: number;
+  totalDue: string | number;
+  totalCollected: string | number;
+  totalOutstanding: string | number;
+  enrollmentFeeUnpaidStudents: number;
+  studentsWithPenalties: number;
+  penaltyTotalAmount: string | number;
+  exclusionRisk: ExclusionRisk;
+  insolventByLevel: LevelInsolvency[];
+  recentPayments: RecentPayments;
+  punctuality: PunctualityStats;
+  dailyCollections: DailyAmount[];
+};
+
+export async function getFeesDashboardSummary(options: {
+  academicYearId: string;
+  schoolId?: string | null;
+}): Promise<FeesDashboardSummary> {
+  const qs = new URLSearchParams();
+  qs.set("academicYearId", options.academicYearId);
+  if (options.schoolId?.trim()) qs.set("schoolId", options.schoolId.trim());
+  return apiRequest<FeesDashboardSummary>(`/api/v1/fees/dashboard-summary?${qs}`);
 }
 
 export type FeePaymentKind = "ENROLLMENT" | "INSTALLMENT";

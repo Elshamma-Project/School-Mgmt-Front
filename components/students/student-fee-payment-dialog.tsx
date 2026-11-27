@@ -162,7 +162,7 @@ export function StudentFeePaymentDialog({
       description={t("detail.paymentDescription")}
       icon={<Wallet className="size-5 stroke-[1.75]" aria-hidden />}
       size="lg"
-      align="start"
+      align="center"
       actions={[
         {
           label: tCommon("cancel"),
@@ -183,7 +183,7 @@ export function StudentFeePaymentDialog({
       <div className="flex flex-col gap-4">
         {targets.length > 0 ? (
           <Field id="fee-payment-target" label={t("detail.paymentTarget")}>
-            <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {targets.map((row) => (
                 <button
                   key={row.value}
@@ -191,8 +191,8 @@ export function StudentFeePaymentDialog({
                   onClick={() => setTarget(row.value)}
                   className={
                     target === row.value
-                      ? "rounded-[var(--radius-md)] border border-[var(--ios-blue)] bg-[var(--ios-info-soft)] px-3 py-2 text-left text-[13px] font-medium text-[var(--ios-blue)]"
-                      : "rounded-[var(--radius-md)] border border-[var(--ios-separator)]/70 bg-[var(--ios-card)] px-3 py-2 text-left text-[13px] text-[var(--ios-label)]"
+                      ? "rounded-[var(--radius-md)] border border-[var(--ios-blue)] bg-[var(--ios-info-soft)] px-3 py-2.5 text-left text-[13px] font-medium text-[var(--ios-blue)]"
+                      : "rounded-[var(--radius-md)] border border-[var(--ios-separator)]/70 bg-[var(--ios-card)] px-3 py-2.5 text-left text-[13px] text-[var(--ios-label)]"
                   }
                 >
                   {row.label}

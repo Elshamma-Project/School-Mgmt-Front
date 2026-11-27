@@ -12,6 +12,7 @@ import {
   Layers,
   Settings,
   Users,
+  Wallet,
 } from "lucide-react";
 import {
   ACADEMIC_TABS,
@@ -53,7 +54,8 @@ export type NavItemKey =
   | "platform"
   | "notifications"
   | "settings"
-  | "profile";
+  | "profile"
+  | "feesSchedules";
 
 export type NavHref = `/${string}`;
 
@@ -235,6 +237,7 @@ export function getNavItemsForRole(role: AppRole | null): NavItem[] {
         ),
         item(`${home}/staff`, "staff", Users, staffNavChildren(home, role)),
         item(`${home}/academic`, "academic", BookOpen, academicNavChildren(home)),
+        item(`${home}/fees/schedules`, "feesSchedules", Wallet),
         item(
           `${home}/sequences`,
           "sequences",

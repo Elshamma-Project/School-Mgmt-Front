@@ -10,7 +10,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import {
   HubLoadingRows,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import {
   listAcademicYears,
@@ -37,7 +36,6 @@ import { ApiError, isAuthFailure } from "@/types/api";
  */
 export function SgTimetableView() {
   const t = useTranslations("sgTimetable");
-  const tHub = useTranslations("timetableHub");
   const locale = useLocale();
   const user = useAuthStore((s) => s.user);
   const schoolId = user?.schoolId;
@@ -160,31 +158,9 @@ export function SgTimetableView() {
     }
   };
 
-  const classLabel = activeClassId ? classNameById[activeClassId] : null;
-
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && tHub.has(`yearStatus.${year.status}`)
-            ? tHub(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={null}
-        hint={
-          classLabel
-            ? t("hintClass", { className: classLabel })
-            : t("hint")
-        }
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="grid gap-1 text-[12px] text-[var(--ios-secondary-label)]">

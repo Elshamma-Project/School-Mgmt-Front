@@ -36,7 +36,6 @@ import {
   HubLoadingRows,
   HubTableShell,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -46,6 +45,7 @@ import {
   type SectionCode,
 } from "@/lib/api/academic";
 import {
+  getFeesAccess,
   getFeesUnpaidSummary,
   listSolvencySnapshots,
   type FeesUnpaidSummary,
@@ -149,10 +149,6 @@ export function StudentsHubView() {
   const tab = parseStudentTab(searchParams.get("tab"));
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [yearLabel, setYearLabel] = useState<string | null>(null);
-  const [yearStatus, setYearStatus] = useState<string | null>(null);
-  const [yearLocked, setYearLocked] = useState(false);
-  const [yearId, setYearId] = useState<string | null>(null);
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [classes, setClasses] = useState<SchoolClassResponse[]>([]);
   /** studentId → classe / section (année courante). */
@@ -163,6 +159,9 @@ export function StudentsHubView() {
     Record<string, SolvencyStatus>
   >({});
   const [unpaidSummary, setUnpaidSummary] = useState<FeesUnpaidSummary | null>(null);
+  const [canOpenSolvency, setCanOpenSolvency] = useState(
+    role === "DIRECTOR" || role === "SUPER_ADMIN",
+  );
   const [filterSection, setFilterSection] = useState<SectionFilter>("all");
   const [filterClassId, setFilterClassId] = useState<string>("all");
   const [filterSex, setFilterSex] = useState<SexFilter>("all");
@@ -177,6 +176,28 @@ export function StudentsHubView() {
     router.replace(moduleListPath(workspaceHome, "students", next, "all"));
   };
 
+  useEffect(() => {
+    if (role === "DIRECTOR" || role === "SUPER_ADMIN") {
+      setCanOpenSolvency(true);
+      return;
+    }
+    if (role !== "ADMINISTRATION") {
+      setCanOpenSolvency(false);
+      return;
+    }
+    let cancelled = false;
+    void getFeesAccess(schoolId)
+      .then((access) => {
+        if (!cancelled) setCanOpenSolvency(Boolean(access.canRecordPayments));
+      })
+      .catch(() => {
+        if (!cancelled) setCanOpenSolvency(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, schoolId]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -189,10 +210,6 @@ export function StudentsHubView() {
         years.content.find((y) => y.status === "ACTIVE") ??
         years.content[0] ??
         null;
-      setYearLabel(year?.label ?? null);
-      setYearStatus(year?.status ?? null);
-      setYearLocked(Boolean(year?.locked));
-      setYearId(year?.id ?? null);
       setStudents(studentsPage.content);
 
       if (year) {
@@ -386,12 +403,19 @@ export function StudentsHubView() {
         unpaidSummary?.insolventStudents ??
         Object.values(solvencyByStudentId).filter((s) => s === "INSOLVENT").length,
       feeEnrollmentUnpaid: unpaidSummary?.enrollmentUnpaid ?? 0,
-      feeT1Unpaid: unpaidSummary?.installment1Unpaid ?? 0,
-      feeT2Unpaid: unpaidSummary?.installment2Unpaid ?? 0,
-      feeT3Unpaid: unpaidSummary?.installment3Unpaid ?? 0,
+      installmentsUnpaid: unpaidSummary?.installmentsUnpaid ?? [],
     }),
     [solvencyByStudentId, students, unpaidSummary],
   );
+
+  const hubTabs = useMemo(() => {
+    const base = STUDENT_TABS.map((key) => ({
+      key,
+      label: t(`tabs.${key}`),
+    }));
+    if (!canOpenSolvency) return base;
+    return [...base, { key: "solvency", label: t("tabs.solvency") }];
+  }, [canOpenSolvency, t]);
 
   const showing = pagedStudents;
 
@@ -541,22 +565,6 @@ export function StudentsHubView() {
 
   return (
     <div className="space-y-5 slide-up">
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={yearLabel}
-        yearStatus={yearStatus}
-        yearStatusLabel={
-          yearStatus && t.has(`yearStatus.${yearStatus}`)
-            ? t(`yearStatus.${yearStatus}`)
-            : yearStatus
-        }
-        yearLocked={yearLocked}
-        lockedLabel={yearLocked ? t("yearLockedBadge") : null}
-        hint={yearLocked ? t("yearLockedHint") : undefined}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
-
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <StatCard
           label={t("stats.total")}
@@ -601,39 +609,32 @@ export function StudentsHubView() {
           value={stats.feeEnrollmentUnpaid}
           loading={loading}
           tone="danger"
-          onSelect={openSolvencyWorkspace}
+          onSelect={canOpenSolvency ? openSolvencyWorkspace : undefined}
           icon={<Wallet className="size-[18px] stroke-[1.75]" aria-hidden />}
         />
-        <StatCard
-          label={t("stats.feeInstallment1Unpaid")}
-          value={stats.feeT1Unpaid}
-          loading={loading}
-          tone="amber"
-          onSelect={openSolvencyWorkspace}
-          icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
-        />
-        <StatCard
-          label={t("stats.feeInstallment2Unpaid")}
-          value={stats.feeT2Unpaid}
-          loading={loading}
-          tone="amber"
-          onSelect={openSolvencyWorkspace}
-          icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
-        />
-        <StatCard
-          label={t("stats.feeInstallment3Unpaid")}
-          value={stats.feeT3Unpaid}
-          loading={loading}
-          tone="amber"
-          onSelect={openSolvencyWorkspace}
-          icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
-        />
+        {stats.installmentsUnpaid.map((row) => (
+          <StatCard
+            key={`inst-${row.index}`}
+            label={t("stats.feeInstallmentUnpaid", { index: row.index })}
+            value={row.unpaidCount}
+            loading={loading}
+            tone="amber"
+            onSelect={canOpenSolvency ? openSolvencyWorkspace : undefined}
+            icon={<GraduationCap className="size-[18px] stroke-[1.75]" aria-hidden />}
+          />
+        ))}
       </div>
 
       <HubToolbar
-        tabs={STUDENT_TABS.map((key) => ({ key, label: t(`tabs.${key}`) }))}
+        tabs={hubTabs}
         activeTab={tab}
-        onTabChange={(key) => selectTab(key as StudentTab)}
+        onTabChange={(key) => {
+          if (key === "solvency") {
+            openSolvencyWorkspace();
+            return;
+          }
+          selectTab(key as StudentTab);
+        }}
         tabsAriaLabel={t("tabsNav")}
         searchValue={query}
         onSearchChange={setQuery}

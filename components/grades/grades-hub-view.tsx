@@ -43,7 +43,6 @@ import {
   HubStatusPill,
   HubTableShell,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { useRouter } from "@/i18n/navigation";
 import { listAcademicYears, localizedLabel } from "@/lib/api/academic";
@@ -154,7 +153,6 @@ export function GradesHubView({ modulePath = "grades" }: GradesHubViewProps) {
   const [ensuring, setEnsuring] = useState(false);
   const [yearId, setYearId] = useState<string | null>(null);
   const [yearLabel, setYearLabel] = useState<string | null>(null);
-  const [yearStatus, setYearStatus] = useState<string | null>(null);
   const [yearLocked, setYearLocked] = useState(false);
   const [sessions, setSessions] = useState<EvaluationSessionResponse[]>([]);
   const [schemes, setSchemes] = useState<GradingSchemeResponse[]>([]);
@@ -257,7 +255,6 @@ export function GradesHubView({ modulePath = "grades" }: GradesHubViewProps) {
         }
         setYearId(null);
         setYearLabel(null);
-        setYearStatus(null);
         setYearLocked(false);
         setSessions([]);
         setSchemes([]);
@@ -269,7 +266,6 @@ export function GradesHubView({ modulePath = "grades" }: GradesHubViewProps) {
 
       setYearId(year?.id ?? null);
       setYearLabel(year?.label ?? null);
-      setYearStatus(year?.status ?? null);
       setYearLocked(Boolean(year?.locked));
 
       const emptyAudits: GradeAuditPageResponse = {
@@ -733,22 +729,6 @@ export function GradesHubView({ modulePath = "grades" }: GradesHubViewProps) {
 
   return (
     <div className="space-y-5 slide-up">
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={yearLabel}
-        yearStatus={yearStatus}
-        yearStatusLabel={
-          yearStatus && t.has(`yearStatus.${yearStatus}`)
-            ? t(`yearStatus.${yearStatus}`)
-            : yearStatus
-        }
-        yearLocked={yearLocked}
-        lockedLabel={yearLocked ? t("yearLockedBadge") : null}
-        hint={yearLocked ? t("yearLockedHint") : undefined}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
-
       <div
         className={cn(
           "grid gap-2.5 sm:gap-3",

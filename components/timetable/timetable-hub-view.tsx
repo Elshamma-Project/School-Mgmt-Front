@@ -33,7 +33,6 @@ import {
   HubStatusPill,
   HubTableShell,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -595,22 +594,6 @@ export function TimetableHubView() {
 
   return (
     <div className="space-y-5 slide-up">
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && t.has(`yearStatus.${year.status}`)
-            ? t(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={yearLocked}
-        lockedLabel={yearLocked ? t("yearLockedBadge") : null}
-        hint={yearLocked ? t("yearLockedHint") : t("yearHint")}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
-
       <div
         className={cn(
           "grid gap-2.5 sm:gap-3",

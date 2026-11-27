@@ -171,9 +171,14 @@ export const StudentSchoolPhoto = forwardRef<
   const shellClass = cn(
     "flex shrink-0 items-center justify-center overflow-hidden font-semibold tracking-[-0.02em]",
     sizeBox[size],
-    active
-      ? "bg-[var(--ios-info-soft)] text-[var(--ios-blue)] ring-1 ring-[color-mix(in_srgb,var(--ios-blue)_16%,transparent)]"
-      : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
+    // Fiche élève (`card`) : fond neutre (pas de wash bleu). Listes : soft info inchangé.
+    size === "card"
+      ? active
+        ? "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)] ring-1 ring-[var(--ios-separator)]/60"
+        : "bg-[var(--ios-fill-tertiary)] text-[var(--ios-tertiary-label)] ring-1 ring-[var(--ios-separator)]/40"
+      : active
+        ? "bg-[var(--ios-info-soft)] text-[var(--ios-blue)] ring-1 ring-[color-mix(in_srgb,var(--ios-blue)_16%,transparent)]"
+        : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
   );
 
   const fileInput = editable ? (

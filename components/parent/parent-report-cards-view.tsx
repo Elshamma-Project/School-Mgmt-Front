@@ -12,7 +12,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import {
   HubLoadingRows,
   HubTableShell,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import { listAcademicYears, type AcademicYearResponse } from "@/lib/api/academic";
 import {
@@ -29,7 +28,6 @@ import { ApiError, isAuthFailure } from "@/types/api";
 /** Bulletins annuels publiés des enfants (`canDownloadReportCards`). */
 export function ParentReportCardsView() {
   const t = useTranslations("parentSpace");
-  const tHub = useTranslations("gradesHub");
   const locale = useLocale();
 
   const {
@@ -148,22 +146,6 @@ export function ParentReportCardsView() {
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("reportCards.description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && tHub.has(`yearStatus.${year.status}`)
-            ? tHub(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={null}
-        hint={t("reportCards.hint")}
-        loading={childrenLoading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       {childrenLoading ? (
         <HubLoadingRows />

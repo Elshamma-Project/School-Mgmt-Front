@@ -10,6 +10,8 @@ import {
   GraduationCap,
   Hash,
   IdCard,
+  KeyRound,
+  Mail,
   MapPin,
   Phone,
   Power,
@@ -116,6 +118,21 @@ function formatInstantDate(iso: string | null | undefined, locale: string): stri
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Africa/Douala",
+  }).format(d);
+}
+
+/** Date + heure de paiement (fuseau Africa/Douala). */
+function formatPaymentAt(iso: string | null | undefined, locale: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
     timeZone: "Africa/Douala",
   }).format(d);
 }
@@ -658,15 +675,11 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
     <div className="space-y-5 slide-up md:space-y-6">
       <section
         className={cn(
-          "relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]",
+          "rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] shadow-[var(--ios-shadow)]",
           !student.active && "opacity-[0.92]",
         )}
       >
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_0%_0%,color-mix(in_srgb,var(--ios-blue)_14%,transparent),transparent_55%),linear-gradient(135deg,color-mix(in_srgb,var(--ios-fill)_55%,transparent),transparent_60%)]"
-          aria-hidden
-        />
-        <div className="relative flex flex-col gap-5 p-4 sm:p-5 md:flex-row md:items-stretch md:gap-6 md:p-6">
+        <div className="flex flex-col gap-5 p-4 sm:p-5 md:flex-row md:items-stretch md:gap-6 md:p-6">
           <div className="flex shrink-0 flex-col items-start gap-3">
             <StudentSchoolPhoto
               ref={photoSectionRef}
@@ -786,7 +799,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                 student.active ? (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="destructive"
                     size="sm"
                     leadingIcon={<PowerOff className="size-3.5 stroke-[1.75]" aria-hidden />}
                     onClick={() => setPendingKind("deactivate")}
@@ -869,76 +882,120 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
         </GroupedList>
       </div>
 
-      <GroupedList header={t("detail.guardiansSection")}>
+      <section className="flex w-full flex-col">
+        <h2 className="mb-2 px-4 text-[var(--text-footnote)] font-normal uppercase tracking-[0.02em] text-[var(--ios-secondary-label)]">
+          {t("detail.guardiansSection")}
+        </h2>
         {guardians.length === 0 ? (
-          <GroupedListItem className="block py-4">
+          <div className="rounded-[var(--radius-md)] bg-[var(--ios-card)] px-4 py-4 shadow-[var(--ios-shadow)]">
             <p className="text-[var(--text-subhead)] text-[var(--ios-secondary-label)]">
               {t("detail.guardiansEmpty")}
             </p>
-          </GroupedListItem>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 divide-y divide-[var(--ios-separator)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {guardians.map(({ link, profile }) => {
               const gPhone = profile?.contact?.phones?.[0]?.trim() || null;
               const gEmail = profile?.contact?.email?.trim() || null;
               const login = profile?.loginUsername?.trim() || null;
               const hasLogin = Boolean(profile?.hasLoginAccount && login);
-              const relation = `${t(`detail.relationship.${link.relationship}`)}${
-                link.primary ? ` · ${t("detail.primaryGuardian")}` : ""
-              }`;
-              const contactLine = [gEmail, gPhone].filter(Boolean).join(" · ");
-              const initials = (profile?.fullName || "?")
-                .trim()
+              const relationLabel = t(`detail.relationship.${link.relationship}`);
+              const displayName = profile?.fullName?.trim() || relationLabel;
+              const initials = displayName
                 .split(/\s+/)
                 .filter(Boolean)
                 .slice(0, 2)
                 .map((p) => p[0]?.toUpperCase() ?? "")
                 .join("");
               return (
-                <GroupedListItem
+                <div
                   key={link.guardianId}
-                  className="block border-b-0 py-4 last:border-b-0 sm:min-h-full"
+                  className="rounded-[var(--radius-md)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] px-4 py-4 shadow-[var(--ios-shadow)] sm:px-5"
                 >
-                  <div className="flex gap-3">
+                  <div className="flex gap-3.5">
                     <span
-                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--ios-fill)] text-[11px] font-semibold tracking-wide text-[var(--ios-secondary-label)]"
+                      className={cn(
+                        "flex size-11 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tracking-wide",
+                        link.primary
+                          ? "bg-[color-mix(in_srgb,var(--ios-blue)_14%,transparent)] text-[var(--ios-blue)]"
+                          : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
+                      )}
                       aria-hidden
                     >
                       {initials || <Users className="size-4 stroke-[1.75]" />}
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-[var(--text-body)] font-medium text-[var(--ios-label)]">
-                        {profile?.fullName || relation}
-                      </p>
-                      <p className="text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-                        {relation}
-                      </p>
-                      {contactLine ? (
-                        <p className="truncate text-[var(--text-footnote)] text-[var(--ios-secondary-label)]">
-                          {contactLine}
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      <div className="space-y-1.5">
+                        <p className="truncate text-[14px] font-semibold leading-tight text-[var(--ios-label)]">
+                          {displayName}
                         </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StaffSexMark
+                            sex={profile?.sex ?? null}
+                            label={
+                              profile?.sex
+                                ? t(`sexShort.${profile.sex}`)
+                                : undefined
+                            }
+                            undefinedLabel={t("sexUndefined")}
+                          />
+                          <Badge tone={link.primary ? "blue" : "neutral"}>
+                            {relationLabel}
+                          </Badge>
+                          {link.primary ? (
+                            <Badge tone="success">{t("detail.primaryGuardian")}</Badge>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {(gEmail || gPhone) ? (
+                        <ul className="space-y-1">
+                          {gEmail ? (
+                            <li className="flex min-w-0 items-center gap-2 text-[12px] text-[var(--ios-secondary-label)]">
+                              <Mail
+                                className="size-3.5 shrink-0 stroke-[1.75] text-[var(--ios-tertiary-label)]"
+                                aria-hidden
+                              />
+                              <span className="truncate">{gEmail}</span>
+                            </li>
+                          ) : null}
+                          {gPhone ? (
+                            <li className="flex min-w-0 items-center gap-2 text-[12px] text-[var(--ios-secondary-label)]">
+                              <Phone
+                                className="size-3.5 shrink-0 stroke-[1.75] text-[var(--ios-tertiary-label)]"
+                                aria-hidden
+                              />
+                              <span className="truncate">{gPhone}</span>
+                            </li>
+                          ) : null}
+                        </ul>
                       ) : null}
+
                       {canManage || hasLogin ? (
-                        <p
-                          className={
+                        <div
+                          className={cn(
+                            "inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-[11px] font-medium",
                             hasLogin
-                              ? "text-[var(--text-footnote)] font-medium text-[var(--ios-blue)]"
-                              : "text-[var(--text-footnote)] text-[var(--ios-tertiary-label)]"
-                          }
+                              ? "bg-[var(--ios-success-soft)] text-[var(--ios-success)]"
+                              : "bg-[var(--ios-fill)] text-[var(--ios-secondary-label)]",
+                          )}
                         >
-                          {hasLogin && login
-                            ? t("detail.guardianLogin", { username: login })
-                            : t("detail.guardianNoLogin")}
-                        </p>
+                          <KeyRound className="size-3 shrink-0 stroke-[1.75]" aria-hidden />
+                          <span className="truncate">
+                            {hasLogin && login
+                              ? t("detail.guardianLogin", { username: login })
+                              : t("detail.guardianNoLogin")}
+                          </span>
+                        </div>
                       ) : null}
                     </div>
                   </div>
-                </GroupedListItem>
+                </div>
               );
             })}
           </div>
         )}
-      </GroupedList>
+      </section>
 
       <GroupedList header={t("detail.feesSection")} footer={t("detail.feesHint")}>
         <GroupedListItem className="block space-y-4 py-4">
@@ -1040,12 +1097,12 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                                     date: formatDate(item.dueDate, locale),
                                   })}
                                   {item.paidAt
-                                    ? ` · ${formatInstantDate(item.paidAt, locale)}`
+                                    ? ` · ${formatPaymentAt(item.paidAt, locale)}`
                                     : ""}
                                 </p>
                               ) : item.paidAt ? (
                                 <p className="text-[11px] text-[var(--ios-secondary-label)]">
-                                  {formatInstantDate(item.paidAt, locale)}
+                                  {formatPaymentAt(item.paidAt, locale)}
                                 </p>
                               ) : null}
                             </div>
@@ -1068,7 +1125,7 @@ export function StudentDetailView({ id }: StudentDetailViewProps) {
                               <Button
                                 type="button"
                                 size="sm"
-                                variant="secondary"
+                                className="bg-[#F5C518] text-[#0A1E44] hover:brightness-[1.03] active:brightness-95"
                                 onClick={() => {
                                   setPaymentTarget(
                                     item.key === "enrollment"

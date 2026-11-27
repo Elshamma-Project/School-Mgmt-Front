@@ -15,19 +15,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
-import { HubYearBanner } from "@/components/workspace/hub-chrome";
 import { listAcademicYears } from "@/lib/api/academic";
 import {
   getFeesAccess,
-  getFeesUnpaidSummary,
+  getFeesDashboardSummary,
   getStudentFeeAccount,
   listSolvencySnapshots,
-  type FeesUnpaidSummary,
+  type FeesDashboardSummary,
   type SolvencyStatus,
   type StudentFeeAccountResponse,
 } from "@/lib/api/fees";
 import { listStudents, type StudentResponse } from "@/lib/api/student";
 import { getRoleHomePath } from "@/lib/auth/workspaces";
+import { formatInstant } from "@/lib/datetime/format";
 import { useRouter } from "@/i18n/navigation";
 import { notify } from "@/lib/ui/notify";
 import { cn } from "@/lib/utils/cn";
@@ -84,7 +84,7 @@ function DonutChart({
 }: {
   segments: Array<{ key: string; value: number; color: string; label: string }>;
   centerLabel: string;
-  centerValue: number;
+  centerValue: number | string;
 }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0) || 1;
   const r = 42;
@@ -154,7 +154,7 @@ function UnpaidBars({
   rows,
   max,
 }: {
-  rows: Array<{ key: string; label: string; value: number; tone: "danger" | "amber" }>;
+  rows: Array<{ key: string; label: string; value: number; tone: "danger" | "amber" | "blue" }>;
   max: number;
 }) {
   const denom = Math.max(1, max);
@@ -170,7 +170,11 @@ function UnpaidBars({
             <span
               className={cn(
                 "block h-full rounded-full transition-[width] duration-[var(--duration-normal)]",
-                row.tone === "danger" ? "bg-[var(--ios-danger)]" : "bg-[var(--ios-warning)]",
+                row.tone === "danger"
+                  ? "bg-[var(--ios-danger)]"
+                  : row.tone === "blue"
+                    ? "bg-[var(--ios-blue)]"
+                    : "bg-[var(--ios-warning)]",
               )}
               style={{ width: `${(row.value / denom) * 100}%` }}
             />
@@ -178,6 +182,197 @@ function UnpaidBars({
         </li>
       ))}
     </ul>
+  );
+}
+
+function DualLineChart({
+  points,
+  ariaLabel,
+  amountLabel,
+  countLabel,
+  emptyLabel,
+}: {
+  points: Array<{ label: string; amount: number; count: number; cumulative: number }>;
+  ariaLabel: string;
+  amountLabel: string;
+  countLabel: string;
+  emptyLabel: string;
+}) {
+  if (points.length === 0) {
+    return (
+      <p className="py-6 text-center text-[13px] text-[var(--ios-secondary-label)]">{emptyLabel}</p>
+    );
+  }
+
+  const width = 640;
+  const height = 180;
+  const padX = 36;
+  const padY = 22;
+  const amounts = points.map((p) => p.amount);
+  const cumulatives = points.map((p) => p.cumulative);
+  const counts = points.map((p) => p.count);
+  const maxAmount = Math.max(1, ...amounts, ...cumulatives);
+  const maxCount = Math.max(1, ...counts);
+
+  const xAt = (i: number) =>
+    points.length === 1
+      ? width / 2
+      : padX + (i * (width - padX * 2)) / (points.length - 1);
+  const yAmount = (v: number) =>
+    height - padY - (v / maxAmount) * (height - padY * 2);
+  const yCount = (v: number) =>
+    height - padY - (v / maxCount) * (height - padY * 2);
+
+  const amountPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAmount(p.amount).toFixed(1)}`)
+    .join(" ");
+  const cumulativePath = points
+    .map(
+      (p, i) =>
+        `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAmount(p.cumulative).toFixed(1)}`,
+    )
+    .join(" ");
+  const countPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yCount(p.count).toFixed(1)}`)
+    .join(" ");
+  const areaPath = [
+    `M ${xAt(0).toFixed(1)} ${yAmount(0).toFixed(1)}`,
+    ...points.map(
+      (p, i) => `L ${xAt(i).toFixed(1)} ${yAmount(p.amount).toFixed(1)}`,
+    ),
+    `L ${xAt(points.length - 1).toFixed(1)} ${yAmount(0).toFixed(1)}`,
+    "Z",
+  ].join(" ");
+
+  const tickIndexes =
+    points.length <= 8
+      ? points.map((_, i) => i)
+      : [0, Math.floor(points.length / 3), Math.floor((2 * points.length) / 3), points.length - 1];
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-[180px] w-full min-w-[300px]"
+        role="img"
+        aria-label={ariaLabel}
+      >
+        <defs>
+          <linearGradient id="solvencyCollectFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--ios-blue)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--ios-blue)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+          const y = height - padY - ratio * (height - padY * 2);
+          return (
+            <line
+              key={ratio}
+              x1={padX}
+              x2={width - padX}
+              y1={y}
+              y2={y}
+              stroke="var(--ios-separator)"
+              strokeWidth="1"
+            />
+          );
+        })}
+        <path d={areaPath} fill="url(#solvencyCollectFill)" />
+        <path
+          d={cumulativePath}
+          fill="none"
+          stroke="#F5C518"
+          strokeWidth="2"
+          strokeDasharray="5 4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <path
+          d={amountPath}
+          fill="none"
+          stroke="var(--ios-blue)"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <path
+          d={countPath}
+          fill="none"
+          stroke="var(--ios-success)"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          opacity="0.85"
+        />
+        {tickIndexes.map((i) => (
+          <text
+            key={points[i]?.label ?? i}
+            x={xAt(i)}
+            y={height - 4}
+            textAnchor="middle"
+            fontSize="9"
+            fill="var(--ios-secondary-label)"
+          >
+            {points[i]?.label}
+          </text>
+        ))}
+      </svg>
+      <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[var(--ios-secondary-label)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3 rounded bg-[var(--ios-blue)]" aria-hidden />
+          {amountLabel}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3 rounded bg-[#F5C518]" aria-hidden />
+          Σ
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3 rounded bg-[var(--ios-success)]" aria-hidden />
+          {countLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  hint,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "neutral" | "danger" | "success" | "warning" | "gold";
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-3.5 shadow-[var(--ios-shadow)]",
+        tone === "danger" && "border-[var(--ios-danger)]/35",
+        tone === "success" && "border-[var(--ios-success)]/35",
+        tone === "warning" && "border-[var(--ios-warning)]/40",
+        tone === "gold" && "border-[#F5C518]/55",
+      )}
+    >
+      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-1.5 text-[18px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--ios-label)]",
+          tone === "danger" && "text-[var(--ios-danger)]",
+          tone === "success" && "text-[var(--ios-success)]",
+          tone === "gold" && "text-[#0A1E44]",
+        )}
+      >
+        {value}
+      </p>
+      {hint ? (
+        <p className="mt-1 text-[11px] text-[var(--ios-tertiary-label)]">{hint}</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -194,14 +389,11 @@ export function StudentsSolvencyView() {
   const [bootLoading, setBootLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
   const [yearId, setYearId] = useState<string | null>(null);
-  const [yearLabel, setYearLabel] = useState<string | null>(null);
-  const [yearStatus, setYearStatus] = useState<string | null>(null);
-  const [yearLocked, setYearLocked] = useState(false);
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [solvencyByStudentId, setSolvencyByStudentId] = useState<
     Record<string, SolvencyStatus>
   >({});
-  const [unpaidSummary, setUnpaidSummary] = useState<FeesUnpaidSummary | null>(null);
+  const [dashboard, setDashboard] = useState<FeesDashboardSummary | null>(null);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [account, setAccount] = useState<StudentFeeAccountResponse | null>(null);
@@ -230,14 +422,11 @@ export function StudentsSolvencyView() {
         years.content[0] ??
         null;
       setYearId(year?.id ?? null);
-      setYearLabel(year?.label ?? null);
-      setYearStatus(year?.status ?? null);
-      setYearLocked(Boolean(year?.locked));
       setStudents(studentsPage.content.filter((s) => s.active));
 
       if (!year) {
         setSolvencyByStudentId({});
-        setUnpaidSummary(null);
+        setDashboard(null);
         return;
       }
 
@@ -250,12 +439,12 @@ export function StudentsSolvencyView() {
               schoolId,
             }).catch(() => [])
           : Promise.resolve([]),
-        getFeesUnpaidSummary({ academicYearId: year.id, schoolId }).catch(() => null),
+        getFeesDashboardSummary({ academicYearId: year.id, schoolId }).catch(() => null),
       ]);
       setSolvencyByStudentId(
         Object.fromEntries(snapshots.map((s) => [s.studentId, s.status])),
       );
-      setUnpaidSummary(summary);
+      setDashboard(summary);
     } catch (error) {
       if (isAuthFailure(error)) return;
       if (error instanceof ApiError) notify.error(error.message);
@@ -302,6 +491,14 @@ export function StudentsSolvencyView() {
   }, [loadAccount, selectedId, yearId]);
 
   const statusCounts = useMemo(() => {
+    if (dashboard) {
+      return {
+        SOLVENT: dashboard.solventStudents,
+        PENDING: dashboard.pendingStudents,
+        INSOLVENT: dashboard.insolventStudents,
+        NOT_APPLICABLE: dashboard.notApplicableStudents,
+      } satisfies Record<SolvencyStatus, number>;
+    }
     const counts: Record<SolvencyStatus, number> = {
       SOLVENT: 0,
       PENDING: 0,
@@ -313,7 +510,7 @@ export function StudentsSolvencyView() {
       counts[status] += 1;
     }
     return counts;
-  }, [solvencyByStudentId, students]);
+  }, [dashboard, solvencyByStudentId, students]);
 
   const searchHits = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -334,37 +531,111 @@ export function StudentsSolvencyView() {
     [selectedId, students],
   );
 
+  const currency = dashboard?.currency ?? "XAF";
+
   const unpaidBars = useMemo(() => {
-    const summary = unpaidSummary;
+    const installmentBars = (dashboard?.installmentsUnpaid ?? []).map((row) => ({
+      key: `t${row.index}`,
+      label: tSolvency("bars.installment", { index: row.index }),
+      value: row.unpaidCount,
+      tone: "amber" as const,
+    }));
     return [
       {
         key: "enrollment",
         label: tSolvency("bars.enrollment"),
-        value: summary?.enrollmentUnpaid ?? 0,
+        value: dashboard?.enrollmentUnpaid ?? 0,
         tone: "danger" as const,
       },
-      {
-        key: "t1",
-        label: tSolvency("bars.installment1"),
-        value: summary?.installment1Unpaid ?? 0,
-        tone: "amber" as const,
-      },
-      {
-        key: "t2",
-        label: tSolvency("bars.installment2"),
-        value: summary?.installment2Unpaid ?? 0,
-        tone: "amber" as const,
-      },
-      {
-        key: "t3",
-        label: tSolvency("bars.installment3"),
-        value: summary?.installment3Unpaid ?? 0,
-        tone: "amber" as const,
-      },
+      ...installmentBars,
     ];
-  }, [tSolvency, unpaidSummary]);
+  }, [dashboard, tSolvency]);
 
   const unpaidMax = Math.max(1, ...unpaidBars.map((r) => r.value));
+
+  const levelBars = useMemo(() => {
+    return (dashboard?.insolventByLevel ?? []).map((row) => ({
+      key: row.levelId,
+      label: row.levelLabel,
+      value: row.insolventCount,
+      tone: "danger" as const,
+    }));
+  }, [dashboard]);
+
+  const levelMax = Math.max(1, ...levelBars.map((r) => r.value), 1);
+
+  const exclusionBars = useMemo(() => {
+    const risk = dashboard?.exclusionRisk;
+    if (!risk) return [];
+    return [
+      {
+        key: "d14",
+        label: tSolvency("risk.day14"),
+        value: risk.day14,
+        tone: "amber" as const,
+      },
+      {
+        key: "d21",
+        label: tSolvency("risk.day21"),
+        value: risk.day21,
+        tone: "amber" as const,
+      },
+      {
+        key: "dmax",
+        label: tSolvency("risk.dayMax", { days: risk.graceDays }),
+        value: risk.day28OrMax,
+        tone: "danger" as const,
+      },
+    ];
+  }, [dashboard, tSolvency]);
+
+  const exclusionMax = Math.max(1, ...exclusionBars.map((r) => r.value), 1);
+
+  const collectionPoints = useMemo(() => {
+    const rows = dashboard?.dailyCollections ?? [];
+    let cumulative = 0;
+    return rows.map((row) => {
+      const amount = toNumber(row.amount);
+      cumulative += amount;
+      const day = row.date.slice(5);
+      return {
+        label: day,
+        amount,
+        count: row.count,
+        cumulative,
+      };
+    });
+  }, [dashboard]);
+
+  const punctualitySegments = useMemo(() => {
+    const p = dashboard?.punctuality;
+    return [
+      {
+        key: "onTime",
+        value: p?.onTimeCount ?? 0,
+        color: "var(--ios-success)",
+        label: tSolvency("punctuality.onTime"),
+      },
+      {
+        key: "late",
+        value: p?.lateCount ?? 0,
+        color: "var(--ios-warning)",
+        label: tSolvency("punctuality.late"),
+      },
+      {
+        key: "unpaid",
+        value: p?.unpaidDueCount ?? 0,
+        color: "var(--ios-danger)",
+        label: tSolvency("punctuality.unpaidDue"),
+      },
+    ];
+  }, [dashboard, tSolvency]);
+
+  const punctualityTotal =
+    punctualitySegments.reduce((sum, s) => sum + s.value, 0) || 1;
+  const onTimePct = Math.round(
+    ((dashboard?.punctuality.onTimeCount ?? 0) / punctualityTotal) * 100,
+  );
 
   function selectStudent(student: StudentResponse) {
     setSelectedId(student.id);
@@ -405,22 +676,6 @@ export function StudentsSolvencyView() {
 
   return (
     <div className="space-y-5 slide-up">
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={yearLabel}
-        yearStatus={yearStatus}
-        yearStatusLabel={
-          yearStatus && t.has(`yearStatus.${yearStatus}`)
-            ? t(`yearStatus.${yearStatus}`)
-            : yearStatus
-        }
-        yearLocked={yearLocked}
-        lockedLabel={yearLocked ? t("yearLockedBadge") : null}
-        hint={yearLocked ? tSolvency("yearLockedHint") : tSolvency("pageHint")}
-        loading={false}
-        emptyLabel={t("yearEmpty")}
-      />
-
       <section className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
         <label className="block">
           <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
@@ -580,7 +835,7 @@ export function StudentsSolvencyView() {
                         <Button
                           type="button"
                           size="sm"
-                          variant="secondary"
+                          className="bg-[#F5C518] text-[#0A1E44] hover:brightness-[1.03] active:brightness-95"
                           onClick={() => {
                             setPaymentTarget("ENROLLMENT");
                             setPaymentOpen(true);
@@ -619,7 +874,7 @@ export function StudentsSolvencyView() {
                           <Button
                             type="button"
                             size="sm"
-                            variant="secondary"
+                            className="bg-[#F5C518] text-[#0A1E44] hover:brightness-[1.03] active:brightness-95"
                             onClick={() => {
                               setPaymentTarget(`INSTALLMENT:${inst.index}`);
                               setPaymentOpen(true);
@@ -664,6 +919,11 @@ export function StudentsSolvencyView() {
                             <p className="truncate text-[11px] text-[var(--ios-secondary-label)]">
                               {payment.reference || "—"} · {payment.method}
                             </p>
+                            {payment.paidAt ? (
+                              <p className="mt-0.5 text-[11px] text-[var(--ios-secondary-label)]">
+                                {formatInstant(payment.paidAt, locale) ?? payment.paidAt}
+                              </p>
+                            ) : null}
                           </div>
                           <p className="tabular-nums text-[13px] font-semibold text-[var(--ios-label)]">
                             {formatAmount(payment.amount, account.currency, locale)}
@@ -677,45 +937,168 @@ export function StudentsSolvencyView() {
           )}
         </section>
       ) : (
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-              {tSolvency("chartStatusTitle")}
-            </h2>
-            <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
-              {tSolvency("chartStatusHint")}
-            </p>
-            <div className="mt-4">
-              <DonutChart
-                centerLabel={tSolvency("chartTotal")}
-                centerValue={students.length}
-                segments={(
-                  ["INSOLVENT", "PENDING", "SOLVENT", "NOT_APPLICABLE"] as SolvencyStatus[]
-                ).map((key) => ({
-                  key,
-                  value: statusCounts[key],
-                  color: DONUT_COLORS[key],
-                  label: t(`solvency.${key}`),
-                }))}
-              />
-            </div>
+        <section className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <KpiCard
+              label={tSolvency("kpi.totalDue")}
+              value={formatAmount(dashboard?.totalDue, currency, locale)}
+            />
+            <KpiCard
+              label={tSolvency("kpi.totalCollected")}
+              value={formatAmount(dashboard?.totalCollected, currency, locale)}
+              tone="success"
+            />
+            <KpiCard
+              label={tSolvency("kpi.totalOutstanding")}
+              value={formatAmount(dashboard?.totalOutstanding, currency, locale)}
+              tone="danger"
+            />
+            <KpiCard
+              label={tSolvency("kpi.enrollmentUnpaid")}
+              value={String(dashboard?.enrollmentFeeUnpaidStudents ?? 0)}
+              hint={tSolvency("kpi.enrollmentUnpaidHint")}
+              tone="warning"
+            />
+            <KpiCard
+              label={tSolvency("kpi.penalties")}
+              value={String(dashboard?.studentsWithPenalties ?? 0)}
+              hint={formatAmount(dashboard?.penaltyTotalAmount, currency, locale)}
+              tone="danger"
+            />
+            <KpiCard
+              label={tSolvency("kpi.payments7d")}
+              value={formatAmount(dashboard?.recentPayments.last7DaysAmount, currency, locale)}
+              hint={tSolvency("kpi.paymentsCount", {
+                count: dashboard?.recentPayments.last7DaysCount ?? 0,
+              })}
+              tone="gold"
+            />
+            <KpiCard
+              label={tSolvency("kpi.payments30d")}
+              value={formatAmount(dashboard?.recentPayments.last30DaysAmount, currency, locale)}
+              hint={tSolvency("kpi.paymentsCount", {
+                count: dashboard?.recentPayments.last30DaysCount ?? 0,
+              })}
+            />
+            <KpiCard
+              label={tSolvency("kpi.punctuality")}
+              value={`${onTimePct} %`}
+              hint={tSolvency("kpi.punctualityHint")}
+              tone="success"
+            />
           </div>
 
           <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
-              {tSolvency("chartUnpaidTitle")}
+              {tSolvency("chartCollectionsTitle")}
             </h2>
             <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
-              {tSolvency("chartUnpaidHint")}
+              {tSolvency("chartCollectionsHint")}
             </p>
-            <div className="mt-4">
-              <UnpaidBars rows={unpaidBars} max={unpaidMax} />
+            <div className="mt-3">
+              <DualLineChart
+                points={collectionPoints}
+                ariaLabel={tSolvency("chartCollectionsTitle")}
+                amountLabel={tSolvency("chartLegendAmount")}
+                countLabel={tSolvency("chartLegendCount")}
+                emptyLabel={tSolvency("chartCollectionsEmpty")}
+              />
             </div>
-            <p className="mt-4 text-[12px] text-[var(--ios-secondary-label)]">
-              {tSolvency("insolventCount", {
-                count: unpaidSummary?.insolventStudents ?? statusCounts.INSOLVENT,
-              })}
-            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                {tSolvency("chartStatusTitle")}
+              </h2>
+              <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+                {tSolvency("chartStatusHint")}
+              </p>
+              <div className="mt-4">
+                <DonutChart
+                  centerLabel={tSolvency("chartTotal")}
+                  centerValue={
+                    statusCounts.SOLVENT +
+                    statusCounts.PENDING +
+                    statusCounts.INSOLVENT +
+                    statusCounts.NOT_APPLICABLE
+                  }
+                  segments={(
+                    ["INSOLVENT", "PENDING", "SOLVENT", "NOT_APPLICABLE"] as SolvencyStatus[]
+                  ).map((key) => ({
+                    key,
+                    value: statusCounts[key],
+                    color: DONUT_COLORS[key],
+                    label: t(`solvency.${key}`),
+                  }))}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                {tSolvency("chartPunctualityTitle")}
+              </h2>
+              <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+                {tSolvency("chartPunctualityHint")}
+              </p>
+              <div className="mt-4">
+                <DonutChart
+                  centerLabel="%"
+                  centerValue={onTimePct}
+                  segments={punctualitySegments}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                {tSolvency("chartUnpaidTitle")}
+              </h2>
+              <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+                {tSolvency("chartUnpaidHint")}
+              </p>
+              <div className="mt-4">
+                <UnpaidBars rows={unpaidBars} max={unpaidMax} />
+              </div>
+              <p className="mt-4 text-[12px] text-[var(--ios-secondary-label)]">
+                {tSolvency("insolventCount", {
+                  count: dashboard?.insolventStudents ?? statusCounts.INSOLVENT,
+                })}
+              </p>
+            </div>
+
+            <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                {tSolvency("chartLevelsTitle")}
+              </h2>
+              <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+                {tSolvency("chartLevelsHint")}
+              </p>
+              <div className="mt-4">
+                {levelBars.length === 0 ? (
+                  <p className="text-[13px] text-[var(--ios-secondary-label)]">
+                    {tSolvency("chartLevelsEmpty")}
+                  </p>
+                ) : (
+                  <UnpaidBars rows={levelBars} max={levelMax} />
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-[var(--radius-lg)] border border-[var(--ios-separator)]/55 bg-[var(--ios-card)] p-4 shadow-[var(--ios-shadow)] sm:p-5 lg:col-span-2">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+                {tSolvency("chartRiskTitle")}
+              </h2>
+              <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+                {tSolvency("chartRiskHint", {
+                  days: dashboard?.exclusionRisk.graceDays ?? 28,
+                })}
+              </p>
+              <div className="mt-4 max-w-xl">
+                <UnpaidBars rows={exclusionBars} max={exclusionMax} />
+              </div>
+            </div>
           </div>
         </section>
       )}

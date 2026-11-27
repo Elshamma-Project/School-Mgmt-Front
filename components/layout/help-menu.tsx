@@ -162,7 +162,7 @@ export function HelpMenu({ className }: HelpMenuProps) {
                       {section.paragraphs.map((p, pi) => (
                         <p
                           key={pi}
-                          className="text-[12.5px] leading-relaxed text-[var(--ios-secondary-label)]"
+                          className="text-[13px] leading-relaxed text-[var(--ios-label)]"
                         >
                           {pickLocalized(p, locale)}
                         </p>
@@ -172,7 +172,7 @@ export function HelpMenu({ className }: HelpMenuProps) {
                           {section.bullets.map((b, bi) => (
                             <li
                               key={bi}
-                              className="flex gap-2.5 text-[12.5px] leading-relaxed text-[var(--ios-secondary-label)]"
+                              className="flex gap-2.5 text-[13px] leading-relaxed text-[var(--ios-label)]"
                             >
                               <span
                                 className="mt-[7px] size-1 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ios-blue)_70%,transparent)]"

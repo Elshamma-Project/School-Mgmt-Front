@@ -26,7 +26,6 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   HubLoadingRows,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import {
   listAcademicYears,
@@ -66,7 +65,6 @@ export function TeacherGradesView() {
   const t = useTranslations("teacherGrades");
   const tReport = useTranslations("teacherGrades.report");
   const tCommon = useTranslations("common");
-  const tHub = useTranslations("gradesHub");
   const locale = useLocale();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -292,10 +290,6 @@ export function TeacherGradesView() {
     else if (action === "submit") void runSubmit();
   }
 
-  const yearStatus = year?.status ?? null;
-  const yearStatusText =
-    yearStatus && tHub.has(`yearStatus.${yearStatus}`) ? tHub(`yearStatus.${yearStatus}`) : yearStatus;
-
   // ── États sans données ──────────────────────────────────────────────────
   if (!staffProfileId) {
     return (
@@ -316,18 +310,6 @@ export function TeacherGradesView() {
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={yearStatus}
-        yearStatusLabel={yearStatusText}
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={year?.locked ? tHub("yearLockedBadge") : null}
-        hint={t("yearHint")}
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       {loading ? (
         <HubLoadingRows rows={3} />

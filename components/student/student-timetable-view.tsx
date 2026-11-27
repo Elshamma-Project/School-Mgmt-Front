@@ -11,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import {
   HubLoadingRows,
   HubToolbar,
-  HubYearBanner,
 } from "@/components/workspace/hub-chrome";
 import {
   listAcademicYears,
@@ -41,7 +40,6 @@ type ViewMode = "mine" | "general";
  */
 export function StudentTimetableView() {
   const t = useTranslations("studentTimetable");
-  const tHub = useTranslations("timetableHub");
   const locale = useLocale();
   const user = useAuthStore((s) => s.user);
   const schoolId = user?.schoolId;
@@ -193,35 +191,12 @@ export function StudentTimetableView() {
     );
   }
 
-  const classLabel = activeClassId ? classNameById[activeClassId] : null;
   const waitingGeneralClass = view === "general" && !generalClassId;
   const waitingMyClass = view === "mine" && !myClassId;
 
   return (
     <div className="space-y-5 slide-up">
       <PageHeader description={t("description")} />
-
-      <HubYearBanner
-        label={t("yearLabel")}
-        yearLabel={year?.label ?? null}
-        yearStatus={year?.status ?? null}
-        yearStatusLabel={
-          year?.status && tHub.has(`yearStatus.${year.status}`)
-            ? tHub(`yearStatus.${year.status}`)
-            : year?.status
-        }
-        yearLocked={Boolean(year?.locked)}
-        lockedLabel={null}
-        hint={
-          classLabel
-            ? t("hintClass", { className: classLabel })
-            : view === "general"
-              ? t("hintGeneral")
-              : t("hint")
-        }
-        loading={loading}
-        emptyLabel={t("yearEmpty")}
-      />
 
       <HubToolbar
         tabs={[
