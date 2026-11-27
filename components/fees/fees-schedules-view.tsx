@@ -23,7 +23,7 @@ import {
 import { notify } from "@/lib/ui/notify";
 import { useAuthStore } from "@/stores/auth-store";
 import { ApiError, isAuthFailure } from "@/types/api";
-import { primaryRole } from "@/types/auth";
+import { userHasRole } from "@/types/auth";
 
 type DraftInstallment = {
   index: number;
@@ -80,14 +80,21 @@ function emptyDraft(levelId: string, yearStart: string): Omit<LevelDraft, "dirty
   };
 }
 
-export function FeesSchedulesView() {
-  const t = useTranslations("feesSchedules");
+type FeesSchedulesViewProps = {
+  /** Masque le bandeau titre quand le hub Scolarité l’affiche déjà. */
+  embedded?: boolean;
+};
+
+export function FeesSchedulesView({ embedded = false }: FeesSchedulesViewProps) {
+  const t = useTranslations("fees");
   const locale = useLocale();
   const schoolId = useAuthStore((s) => s.user?.schoolId);
   const user = useAuthStore((s) => s.user);
-  const role = primaryRole(user);
+  const canManageClient =
+    userHasRole(user, "DIRECTOR") || userHasRole(user, "SUPER_ADMIN");
 
   const [bootLoading, setBootLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const [year, setYear] = useState<AcademicYearResponse | null>(null);
   const [levels, setLevels] = useState<LevelResponse[]>([]);
@@ -97,13 +104,33 @@ export function FeesSchedulesView() {
   const [drafts, setDrafts] = useState<Record<string, LevelDraft>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (useAuthStore.persist.hasHydrated()) {
+      setAuthReady(true);
+      return;
+    }
+    return useAuthStore.persist.onFinishHydration(() => setAuthReady(true));
+  }, []);
+
   const load = useCallback(async () => {
+    if (!authReady) return;
     setBootLoading(true);
     try {
-      const access = await getFeesAccess(schoolId);
-      if (!access.canManageSchedules) {
+      let canManage = canManageClient;
+      try {
+        const access = await getFeesAccess(schoolId);
+        canManage = access.canManageSchedules || canManageClient;
+      } catch (accessError) {
+        if (isAuthFailure(accessError)) return;
+        // API indisponible : on s’appuie sur le rôle client (directeur / super-admin).
+        if (!canManageClient) {
+          setAllowed(false);
+          return;
+        }
+      }
+
+      if (!canManage) {
         setAllowed(false);
-        setBootLoading(false);
         return;
       }
       setAllowed(true);
@@ -130,12 +157,23 @@ export function FeesSchedulesView() {
         return;
       }
 
-      const schedules = await listTuitionSchedules({
-        academicYearId: currentYear.id,
-        schoolId,
-      });
-      const byLevel: Record<string, TuitionScheduleResponse> = {};
-      for (const s of schedules) byLevel[s.levelId] = s;
+      const yearStartDate = currentYear.startDate;
+      let byLevel: Record<string, TuitionScheduleResponse> = {};
+      try {
+        const schedules = await listTuitionSchedules({
+          academicYearId: currentYear.id,
+          schoolId,
+        });
+        byLevel = {};
+        for (const s of schedules) byLevel[s.levelId] = s;
+      } catch (schedulesError) {
+        if (isAuthFailure(schedulesError)) return;
+        notify.error(
+          schedulesError instanceof ApiError
+            ? schedulesError.message
+            : t("loadError"),
+        );
+      }
       setSchedulesByLevel(byLevel);
 
       const nextDrafts: Record<string, LevelDraft> = {};
@@ -143,18 +181,19 @@ export function FeesSchedulesView() {
         const existing = byLevel[level.id];
         const base = existing
           ? scheduleToDraft(existing)
-          : emptyDraft(level.id, currentYear.startDate);
+          : emptyDraft(level.id, yearStartDate);
         nextDrafts[level.id] = { ...base, dirty: false, saving: false };
       }
       setDrafts(nextDrafts);
     } catch (error) {
       if (isAuthFailure(error)) return;
       notify.error(error instanceof ApiError ? error.message : t("loadError"));
-      setAllowed(false);
+      // Ne pas retirer l’accès directeur si seul le chargement des données échoue.
+      if (!canManageClient) setAllowed(false);
     } finally {
       setBootLoading(false);
     }
-  }, [schoolId, t]);
+  }, [authReady, canManageClient, schoolId, t]);
 
   useEffect(() => {
     void load();
@@ -266,7 +305,7 @@ export function FeesSchedulesView() {
     }
   }
 
-  if (bootLoading) {
+  if (!authReady || bootLoading) {
     return (
       <div className="px-1 py-2">
         <PageSkeleton variant="home" />
@@ -274,7 +313,7 @@ export function FeesSchedulesView() {
     );
   }
 
-  if (!allowed || (role !== "DIRECTOR" && role !== "SUPER_ADMIN")) {
+  if (!allowed) {
     return (
       <EmptyState
         title={t("forbiddenTitle")}
@@ -285,21 +324,33 @@ export function FeesSchedulesView() {
   }
 
   return (
-    <div className="space-y-5 slide-up md:space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className={embedded ? "space-y-3" : "space-y-5 slide-up md:space-y-6"}>
+      {!embedded ? (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-tight text-[var(--ios-label)]">
+              {t("title")}
+            </h1>
+            <p className="mt-1 max-w-2xl text-[13px] text-[var(--ios-secondary-label)]">
+              {t("description")}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ios-fill)] px-3 py-1 text-[11px] font-medium text-[var(--ios-secondary-label)]">
+            <Wallet className="size-3.5 stroke-[1.75]" aria-hidden />
+            {t("badge")}
+          </span>
+        </div>
+      ) : null}
+
+      <section className="space-y-3">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[var(--ios-label)]">
-            {t("title")}
-          </h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-[var(--ios-secondary-label)]">
-            {t("description")}
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+            {t("schedulesSectionTitle")}
+          </h2>
+          <p className="mt-1 text-[12px] text-[var(--ios-tertiary-label)]">
+            {t("schedulesSectionHint")}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ios-fill)] px-3 py-1 text-[11px] font-medium text-[var(--ios-secondary-label)]">
-          <Wallet className="size-3.5 stroke-[1.75]" aria-hidden />
-          {t("badge")}
-        </span>
-      </div>
 
       {!year ? (
         <EmptyState
@@ -492,6 +543,16 @@ export function FeesSchedulesView() {
           })}
         </ul>
       )}
+      </section>
+
+      <section className="rounded-[var(--radius-lg)] border border-dashed border-[var(--ios-separator)]/70 bg-[var(--ios-fill)]/35 px-4 py-4">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ios-secondary-label)]">
+          {t("comingSoonTitle")}
+        </h2>
+        <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--ios-secondary-label)]">
+          {t("comingSoonHint")}
+        </p>
+      </section>
     </div>
   );
 }

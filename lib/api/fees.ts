@@ -294,3 +294,60 @@ export async function voidFeePayment(
     },
   );
 }
+
+/** Reçu PDF inscription (Q-69). */
+export async function downloadEnrollmentReceiptPdf(
+  paymentId: string,
+  schoolId?: string | null,
+): Promise<Blob> {
+  const qs = new URLSearchParams();
+  if (schoolId?.trim()) qs.set("schoolId", schoolId.trim());
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return apiRequest<Blob>(
+    `/api/v1/fees/payments/${encodeURIComponent(paymentId)}/receipt-pdf${suffix}`,
+    { responseType: "blob" },
+  );
+}
+
+export type FeesPolicyResponse = {
+  id: string;
+  schoolId: string;
+  reminderDaysBeforeDue: number[];
+  remindOnDueDate: boolean;
+  weeklyPenaltyAmount: string | number;
+  currency: string;
+  maxInsolvencyGraceDays: number;
+  exclusionEnabled: boolean;
+  exclusionWarningDaysBefore: number;
+  active: boolean;
+};
+
+export type UpdateFeesPolicyPayload = {
+  reminderDaysBeforeDue: number[];
+  remindOnDueDate: boolean;
+  weeklyPenaltyAmount: number;
+  currency?: string;
+  maxInsolvencyGraceDays: number;
+  exclusionEnabled: boolean;
+  exclusionWarningDaysBefore: number;
+  active?: boolean;
+  schoolId?: string | null;
+};
+
+export async function getFeesPolicy(
+  schoolId?: string | null,
+): Promise<FeesPolicyResponse> {
+  const qs = new URLSearchParams();
+  if (schoolId?.trim()) qs.set("schoolId", schoolId.trim());
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return apiRequest<FeesPolicyResponse>(`/api/v1/fees/policy${suffix}`);
+}
+
+export async function updateFeesPolicy(
+  payload: UpdateFeesPolicyPayload,
+): Promise<FeesPolicyResponse> {
+  return apiRequest<FeesPolicyResponse>("/api/v1/fees/policy", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}

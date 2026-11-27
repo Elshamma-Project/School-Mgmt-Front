@@ -1,19 +1,13 @@
-import { Suspense } from "react";
-import { FeesSchedulesView } from "@/components/fees/fees-schedules-view";
-import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { redirect } from "@/i18n/navigation";
 
 export const instant = false;
 
-export default function DirectorFeesSchedulesPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="px-1 py-2">
-          <PageSkeleton variant="home" />
-        </div>
-      }
-    >
-      <FeesSchedulesView />
-    </Suspense>
-  );
+/** Ancienne URL Barèmes → hub Scolarité. */
+export default async function DirectorFeesSchedulesRedirect({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  redirect({ href: "/director/fees", locale });
 }

@@ -55,7 +55,7 @@ export type NavItemKey =
   | "notifications"
   | "settings"
   | "profile"
-  | "feesSchedules";
+  | "fees";
 
 export type NavHref = `/${string}`;
 
@@ -237,7 +237,7 @@ export function getNavItemsForRole(role: AppRole | null): NavItem[] {
         ),
         item(`${home}/staff`, "staff", Users, staffNavChildren(home, role)),
         item(`${home}/academic`, "academic", BookOpen, academicNavChildren(home)),
-        item(`${home}/fees/schedules`, "feesSchedules", Wallet),
+        item(`${home}/fees`, "fees", Wallet),
         item(
           `${home}/sequences`,
           "sequences",
